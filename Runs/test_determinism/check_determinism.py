@@ -1,6 +1,8 @@
 """Judge test_determinism.sh's launches. Runs at the end of the job; also on the login node.
 
-    python Runs/test_determinism/check_determinism.py <ROOT>    # ROOT = logs/test_determinism/<jobid>
+    python Runs/test_determinism/check_determinism.py <ROOT> [train|eval]   # ROOT = logs/test_determinism/<RUN>
+
+`train` judges the resume only (the validation_mode launches haven't run yet); `eval` judges both.
 """
 
 import re
@@ -32,7 +34,7 @@ def losses(log: Path) -> dict[str, float]:
     return found
 
 
-def main(root: Path) -> bool:
+def main(root: Path, phase: str = "eval") -> bool:
     ck = root / "B" / "checkpoints"
     a = weights(root / "A" / "checkpoints" / "step_2")
     first, resumed = weights(ck / "step_2_first"), weights(ck / "step_2")
@@ -43,9 +45,10 @@ def main(root: Path) -> bool:
     resume_ok = d_res <= 2 * floor + 1e-7
     print("PASS resume: within float noise of the uninterrupted run" if resume_ok else
           "FAIL resume: the resumed epoch differs by more than float noise (different draws?)")
+    if phase == "train":
+        return resume_ok
 
     v0a, v0b, v1 = (losses(root / f"{tag}.log") for tag in ("V0a", "V0b", "V1"))
-    eval_ok = True
     print(f"{'metric':<14} {'seed 0':>12} {'seed 0 again':>12} {'seed 1':>12}")
     for key in v0a:
         print(f"{key:<14} {v0a[key]:>12.6g} {v0b[key]:>12.6g} {v1[key]:>12.6g}")
@@ -62,4 +65,4 @@ def main(root: Path) -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if main(Path(sys.argv[1])) else 1)
+    sys.exit(0 if main(Path(sys.argv[1]), *sys.argv[2:3]) else 1)

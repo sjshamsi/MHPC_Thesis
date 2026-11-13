@@ -27,9 +27,13 @@
 # Every epoch boundary forks DataLoader workers next to an async checkpoint save, so a clean
 # finish is also a (weak) check of the fork-before-save fix in Trainer.train.
 #
-# Usage (submit.sh creates the --output folder, which SLURM won't):
-#   Tools/slurm/submit.sh Runs/test_determinism/test_determinism.sh
-# Expect "ALL PASS" at the end of the .out file.
+# Each launch costs 5-7 min (2 min of it start-up), so the six don't fit the debug QOS's 30 min:
+# PHASE=train runs A, B, B (re) and judges the resume; PHASE=eval runs V0a/V0b/V1 on the same
+# RUN's checkpoints and judges both. Usage (submit.sh creates the --output folder):
+#   j=$(Tools/slurm/submit.sh --parsable Runs/test_determinism/test_determinism.sh)
+#   Tools/slurm/submit.sh --dependency=afterok:$j --export=ALL,PHASE=eval,RUN=$j \
+#       Runs/test_determinism/test_determinism.sh
+# Expect "ALL PASS" at the end of the eval job's .out file ("PASS resume" after train).
 
 set -uo pipefail
 
@@ -46,7 +50,9 @@ source /leonardo_work/ICT26_MHPC_0/sshamsi/pyenvs/env2/bin/activate
 
 REPO=/leonardo/home/userexternal/sshamsi0/Public_Thesis
 TEST_DIR=$REPO/Runs/test_determinism
-ROOT=/leonardo_work/ICT26_MHPC_0/sshamsi/logs/test_determinism/$SLURM_JOB_ID
+PHASE=${PHASE:-train}
+RUN=${RUN:-$SLURM_JOB_ID}  # the train job's id; eval reuses its checkpoints
+ROOT=/leonardo_work/ICT26_MHPC_0/sshamsi/logs/test_determinism/$RUN
 mkdir -p "$ROOT"
 mapfile -t OVERRIDES < <(grep -vE '^\s*(#|$)' "$TEST_DIR/overrides.txt")
 
@@ -69,6 +75,7 @@ launch() {  # launch <tag> <extra overrides...>; logs to $ROOT/<tag>.log
 }
 
 cd "$REPO/walrus"
+if [[ $PHASE == train ]]; then
 launch A name=det_A folder_override="$ROOT/A" auto_resume=False seed=0
 launch B name=det_B folder_override="$ROOT/B" auto_resume=False seed=0
 
@@ -78,11 +85,13 @@ CK=$ROOT/B/checkpoints
 mv "$CK/step_2" "$CK/step_2_first"
 for link in last best; do rm -rf "${CK:?}/$link"; ln -s "$CK/step_1" "$CK/$link"; done
 launch B_resumed name=det_B folder_override="$ROOT/B" auto_resume=True seed=0
-
+else
+CK=$ROOT/B/checkpoints
 for v in V0a:0 V0b:0 V1:1; do
     launch "${v%%:*}" name=det_V validation_mode=True auto_resume=False \
         folder_override="$ROOT/${v%%:*}" checkpoint.load_checkpoint_path="$CK/step_2" seed="${v##*:}"
 done
+fi
 
 cd "$REPO"
-python -W ignore "$TEST_DIR/check_determinism.py" "$ROOT"
+python -W ignore "$TEST_DIR/check_determinism.py" "$ROOT" "$PHASE"
