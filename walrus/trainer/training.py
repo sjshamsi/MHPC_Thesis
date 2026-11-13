@@ -1044,7 +1044,7 @@ class Trainer:
         return validation_loss, aggregated_losses
 
     def train_one_epoch(
-        self, epoch: int, dataloader: DataLoader
+        self, epoch: int, dataloader: DataLoader, data_iter=None
     ) -> tuple[float, dict[str, Any]]:
         """Train the model for one epoch by looping over the dataloader."""
         self.model.train()
@@ -1061,7 +1061,8 @@ class Trainer:
         self.optimizer.zero_grad()  # Set to none now default
         overall_batch_queue = []
         current_batch_queue = []
-        data_iter = iter(dataloader)
+        if data_iter is None:
+            data_iter = iter(dataloader)
         i = 0
         if epoch < self.big_batch_before:
             grad_acc_steps = self.grad_acc_steps * self.big_batch_multiplier
@@ -1283,26 +1284,34 @@ class Trainer:
                 wandb.log(rollout_val_loss_dict, step=epoch)
         return val_loss, rollout_val_loss
 
+    def _start_epoch_iter(self, train_dataloader, epoch):
+        """Seed epoch `epoch` and fork its DataLoader workers (iter() draws the workers' base seed)."""
+        # Everything random in this epoch (windows, dt, rotation, jitter, dropout, and the
+        # validation after it) is a function of (seed, rank, epoch), so a resumed epoch
+        # equals the uninterrupted one. No RNG state needs to be checkpointed.
+        seed_all(seed_from(SEED_GLOBAL, self.seed, self.rank, epoch))
+        # NOTE - only update train sampler because we want to sample same valid data every time
+        train_dataloader.sampler.set_epoch(epoch)
+        return iter(train_dataloader)
+
     def train(self):
         """Run training, validation and test. The training is run for multiple epochs."""
         checkpoint_future = None
+        data_iter = None
         val_loss = self.start_val_loss
         train_dataloader = self.datamodule.train_dataloader(self.sampling_rank)
         epoch = self.start_epoch
         for epoch in range(
             self.start_epoch, self.max_epoch + 1
         ):  # I like 1 indexing for epochs
-            # Everything random in this epoch (windows, dt, rotation, jitter, dropout, and the
-            # validation after it) is a function of (seed, rank, epoch), so a resumed epoch
-            # equals the uninterrupted one. No RNG state needs to be checkpointed.
-            seed_all(seed_from(SEED_GLOBAL, self.seed, self.rank, epoch))
-            # NOTE - only update train sampler because we want to sample same valid data every time
-            train_dataloader.sampler.set_epoch(epoch)
+            if data_iter is None:  # first epoch of this launch; later ones are forked below
+                data_iter = self._start_epoch_iter(train_dataloader, epoch)
             # Empty mem caches before train loop
             torch.cuda.empty_cache()
             gc.collect()
             logger.info(f"Epoch {epoch}/{self.max_epoch}: starting training")
-            train_loss, train_logs = self.train_one_epoch(epoch, train_dataloader)
+            train_loss, train_logs = self.train_one_epoch(epoch, train_dataloader, data_iter)
+            data_iter = None
             logger.info(
                 f"Epoch {epoch}/{self.max_epoch}: training loss {train_loss:.4f}"
             )
@@ -1313,6 +1322,11 @@ class Trainer:
             torch.cuda.empty_cache()
             gc.collect()
 
+            # The validation loaders below fork workers too: never while a save is in flight.
+            # The save started an epoch ago, so in practice this no longer waits.
+            if checkpoint_future is not None:
+                checkpoint_future.result()
+                checkpoint_future = None
             # Recreate loader every time so we're using same data in val
             val_dataloders = self.datamodule.val_dataloaders(
                 replicas=self.sync_group_size,
@@ -1328,11 +1342,13 @@ class Trainer:
                 epoch, val_dataloders, rollout_val_dataloaders
             )
             val_loss = maybe_val_loss if maybe_val_loss is not None else val_loss
-            if checkpoint_future is not None:
-                logger.debug(
-                    f"Wait for previous checkpointing {checkpoint_future} to complete."
-                )
-                checkpoint_future.result()  # Make sure previous checkpoint has finished before starting next.
+            # Fork the next epoch's DataLoader workers *before* the async save starts its
+            # background thread: a worker forked while that thread runs can deadlock in
+            # torch.set_num_threads, and the job hangs until NCCL's 30-min timeout
+            # (Docs/determinism.md section 5). Costs nothing; the workers prefetch while the
+            # save is written.
+            if epoch < self.max_epoch:
+                data_iter = self._start_epoch_iter(train_dataloader, epoch + 1)
             # Save "last" every epoch plus various intervals/best results
             if not self.skip_checkpointing:
                 checkpoint_future = self.save_model_if_necessary(
@@ -1341,6 +1357,8 @@ class Trainer:
             
         # If resumed from a checkpoint that already reached max_epoch, the loop never runs and epoch is still start_epoch (= max_epoch + 1). Clamp so the test results are logged at the last trained epoch.
         epoch = min(epoch, self.max_epoch)
+        if checkpoint_future is not None:  # the test loaders fork workers
+            checkpoint_future.result()
 
         # Do test validation
         test_dataloaders = self.datamodule.test_dataloaders(
