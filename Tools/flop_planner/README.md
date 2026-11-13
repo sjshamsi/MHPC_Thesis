@@ -89,10 +89,9 @@ What it does:
    - **default**: `max_samples × world_size × epochs / K` each (the sampler is uniform over
      datasets);
    - **`--exact`**: replays `BatchedMultisetSampler`'s dataset-choice generator
-     (seed `100·epoch + sampling_rank`), one stream per distinct sampling rank: 1 under `fsdp`,
-     one per node under `hsdp`, one per GPU under `ddp`. It models sub-sampler exhaustion and
-     recycling from the registry's window counts. `local` runs reuse epoch 0's sequence every
-     epoch, as the code does.
+     (seed `seed_from(SEED_DATASET_CHOICE, cfg.seed, epoch, sampling_rank)`), one stream per
+     distinct sampling rank: 1 under `fsdp`, one per node under `hsdp`, one per GPU under `ddp`.
+     It models sub-sampler exhaustion and recycling from the registry's window counts.
 
 FLOP basis: forward + backward (backward = 2 × forward), exactly as `FlopAccountant` logs, with
 gradient-checkpointing recompute shown separately. The planner's "total" is measured
@@ -152,11 +151,13 @@ attention cost of 4096-token frames. `--exact` (24 streams × 201 epochs, ~1 min
   the script assumes 67 for the parameter count.
 - `restrict_train_num_*` is ignored (warning printed): windows and unique tokens use the full
   train split.
-- `--exact` mirrors `mixed_dset_sampler.py:167-210` and `training.py:358-376` at the time of
-  writing, including upstream's sampler seed `100·epoch + 10·seed + rank`; if those change, the
-  default (expected) mode is unaffected. The old repo's `flopcount` branch changed that seed
-  (seeding work), so its `--exact` counts differ from this one by up to ~1 % per dataset (more
-  for short runs); compare against its `flopsonly` branch instead.
+- `--exact` mirrors `BatchedMultisetSampler.__iter__` and the sampling-rank logic in
+  `training.py` at the time of writing, including the hashed dataset-choice seed (keyed on
+  `cfg.seed`, epoch, sampling rank; `Docs/determinism.md`); if those change, the default
+  (expected) mode is unaffected. Before the `addseed` branch the seed was upstream's
+  `100·epoch + rank` (and `local` runs reused epoch 0's order), so `--exact` counts for runs
+  made on older code (e.g. the two PT9 grid corners' first 55 / 100 epochs) differ by up to
+  ~1 % per dataset; the old repo's `flopcount` branch uses the same hashed seed as now.
 - What-if shapes must still build: the planner instantiates the model on the meta device, so
   e.g. `-H 512` with the default `model.groups` fails with `num_channels must be divisible by
   num_groups`. Pass the run's `model.groups` / `num_heads` too.
@@ -180,7 +181,8 @@ where noted, its `flopcount` working tree.
 
 Against the old `flopcount` working tree, checks 3 (`--exact`) and 4 differ by up to 0.7 % and
 11 % per dataset (job totals ≤ 0.5 %). That is its different sampler seed (§5), not a pricing
-difference: default mode and the `flopsonly` comparison are identical.
+difference: default mode and the `flopsonly` comparison are identical. These checks predate the
+`addseed` branch, which adopted `flopcount`'s hashed seed; `--exact` now matches `flopcount`.
 
 **Not yet checked:** `--start-epoch` slices other than one epoch at a time; the
 `restrict_train_num_*` warning; `hsdp` against real training (only the replay, check 3).
