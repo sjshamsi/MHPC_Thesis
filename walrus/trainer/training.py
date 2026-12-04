@@ -8,7 +8,7 @@ from concurrent.futures import Future
 from contextlib import nullcontext
 from random import shuffle
 from subprocess import CalledProcessError
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Callable, Literal, Optional, Sequence
 
 import numpy as np
 import torch
@@ -180,6 +180,7 @@ class Trainer:
         start_epoch: int = 1,
         lr_scheduler_per_step: bool = False,
         debug_mode: bool = False,
+        validation_mode_loops: Sequence[str] = ("valid", "rollout_valid", "test", "rollout_test"),
         start_val_loss: Optional[float] = None,
         epsilon: float = 1e-5,
         validation_epsilon: float = 1e-5,
@@ -283,6 +284,10 @@ class Trainer:
             A boolean flag to update the learning rate after each optimizer step instead of each epoch.
         debug_mode:
             A boolean flag to run a quick debug run. This limits all validation to small version.
+        validation_mode_loops:
+            Which passes `validate()` (validation_mode) runs, in order: any of "valid",
+            "rollout_valid", "test", "rollout_test". Default all four, as it was in the
+            original Walrus repo.
         start_val_loss:
             The validation loss to start from. Used for resuming training.
         epsilon:
@@ -336,6 +341,9 @@ class Trainer:
         self.validation_one_step_ensemble_size = validation_one_step_ensemble_size
         self.lr_scheduler_per_step = lr_scheduler_per_step
         self.debug_mode = debug_mode
+        self.validation_mode_loops = list(validation_mode_loops)
+        unknown = set(self.validation_mode_loops) - {"valid", "rollout_valid", "test", "rollout_test"}
+        assert not unknown, f"Unknown validation_mode_loops: {unknown}"
         self.masked_loss_for_objects = masked_loss_for_objects
         self.amp_type = torch.bfloat16 if amp_type == "bfloat16" else torch.float16
         self.checkpointer = checkpointer
@@ -1342,6 +1350,14 @@ class Trainer:
                 epoch, val_dataloders, rollout_val_dataloaders
             )
             val_loss = maybe_val_loss if maybe_val_loss is not None else val_loss
+            # Save this epoch's W&B row now. With step=epoch, W&B keeps a row open until
+            # something is logged at a later step, so a job stopped partway through the next
+            # epoch (time limit or crash) loses this epoch's row, and resuming doesn't redo it.
+            # The last epoch stays open: the test below is logged at the same step, and W&B
+            # silently ignores data logged to a step it has already saved. wandb.finish()
+            # saves that row at the end.
+            if self.wandb_logging and self.rank == 0 and epoch < self.max_epoch:
+                wandb.log({}, step=epoch, commit=True)
             # Fork the next epoch's DataLoader workers *before* the async save starts its
             # background thread: a worker forked while that thread runs can deadlock in
             # torch.set_num_threads, and the job hangs until NCCL's 30-min timeout
@@ -1374,34 +1390,30 @@ class Trainer:
         )
 
     def validate(self):
-        """Run validation and test. This is a stand alone path"""
-        val_dataloders = self.datamodule.val_dataloaders(
-            replicas=self.sync_group_size,
-            rank=self.rank_in_sync_group,
-            full=not self.debug_mode,
-        )
-        rollout_val_dataloaders = self.datamodule.rollout_val_dataloaders(
-            replicas=self.sync_group_size,
-            rank=self.rank_in_sync_group,
-            full=not self.debug_mode,
-        )
-        test_dataloaders = self.datamodule.test_dataloaders(
-            replicas=self.sync_group_size,
-            rank=self.rank_in_sync_group,
-            full=not self.debug_mode,
-        )
-        rollout_test_dataloaders = self.datamodule.rollout_test_dataloaders(
-            replicas=self.sync_group_size,
-            rank=self.rank_in_sync_group,
-            full=not self.debug_mode,
-        )
-        # Run validation and test
-        self.validate_if_necessary(
-            self.max_epoch + 1, val_dataloders, rollout_val_dataloaders
-        )
-        self.validate_if_necessary(
-            self.max_epoch + 1,
-            test_dataloaders,
-            rollout_test_dataloaders,
-            valid_or_test="test",
-        )
+        """Run validation and test. This is a stand alone path.
+
+        Runs the passes in `validation_mode_loops` (all four by default), logged as
+        validate_if_necessary logs them, at epoch max_epoch + 1.
+        """
+        epoch = self.max_epoch + 1
+        make_loaders = {
+            "valid": self.datamodule.val_dataloaders,
+            "rollout_valid": self.datamodule.rollout_val_dataloaders,
+            "test": self.datamodule.test_dataloaders,
+            "rollout_test": self.datamodule.rollout_test_dataloaders,
+        }
+        for loop in self.validation_mode_loops:
+            dataloaders = make_loaders[loop](
+                replicas=self.sync_group_size,
+                rank=self.rank_in_sync_group,
+                full=not self.debug_mode,
+            )
+            name = loop.replace("_", " ")
+            logger.info(f"Epoch {epoch}/{self.max_epoch}: starting {name} validation")
+            loss, loss_dict = self.validation_loop(
+                dataloaders, valid_or_test=loop, full=True, epoch=epoch
+            )
+            logger.info(f"Epoch {epoch}/{self.max_epoch}: {name} loss {loss}")
+            loss_dict |= {loop: loss, "epoch": epoch}
+            if self.wandb_logging and self.rank == 0:
+                wandb.log(loss_dict, step=epoch)
