@@ -1,0 +1,23 @@
+#!/bin/bash -l
+set -euo pipefail
+cd "$(dirname "$0")"
+smoke=$(sbatch --parsable p9_spot_H416_L6_M768_step20_smoke.sh)
+echo "smoke: $smoke"
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step20_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step40_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step60_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step80_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step100_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step100_rollout_seed0a.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step100_rollout_seed0b.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step100_rollout_seed1.sh
+sbatch --dependency=afterok:$smoke p9_spot_H416_L6_M768_step100_rollout_seed2.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step20_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step40_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step60_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step80_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step100_full_seed0.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step100_rollout_seed0a.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step100_rollout_seed0b.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step100_rollout_seed1.sh
+sbatch --dependency=afterok:$smoke p9_spot_H768_L12_M1360_step100_rollout_seed2.sh
