@@ -9,25 +9,40 @@
 #SBATCH --output=u1_experiment/logs/timing_pt9_%x_%j.out
 
 # Timing and memory run with the PT9 substrate (Runs/PT9_2d/pt9_substrate.py) on one GPU,
-# at hidden_dim 768, 16 heads (head_dim 48), mlp_dim 1360, original Walrus blocks.
-# Arguments: number of processor blocks, then gradient_checkpointing_freq (0 = off).
+# at the experiment's shape: hidden_dim 512, 16 heads (head_dim 32), mlp_dim 768,
+# original Walrus blocks, on planetswe.
+# Arguments: number of processor blocks, gradient_checkpointing_freq (0 = off), and
+# optionally a variant of PLAN.md 8.1 (default A = original blocks), e.g. D:
+#   sbatch -p gpu2 -J L6_gc0_D u1_experiment/timing_pt9.sh 6 0 D
 # Run from the repository root:
-#   sbatch -p gpu2 -J L12_gc0 u1_experiment/timing_pt9.sh 12 0
+#   sbatch -p gpu2 -J L6_gc0 u1_experiment/timing_pt9.sh 6 0
+# (Earlier runs used TRL2D at hidden_dim 768, mlp_dim 1360; see LOG.md.)
 #
 # Differences from the PT9 scripts (everything else is copied from pt9_substrate.py):
 #   distribution=local and server=local instead of fsdp and leonardo, so no torchrun;
-#   the TRL2D data config with its path on /scratch;
+#   the planetswe data config with its path on /scratch;
+#   drop_path 0 (agreed for all variants);
 #   one epoch, 40 micro-batches, short validation and a 3-step rollout, logger off,
 #   so the run only measures step time and memory.
 
 BLOCKS=$1
 CHECKPOINT_FREQ=$2
-NAME=u1_timing_pt9_L${BLOCKS}_gc${CHECKPOINT_FREQ}
+VARIANT=${3:-A}
+NAME=u1_timing_pt9_L${BLOCKS}_gc${CHECKPOINT_FREQ}_${VARIANT}
 PYTHON=$HOME/sw/envs/walrus_u1/bin/python
 DATA=/scratch/$USER/the_well/datasets/
 LOGS=/scratch/$USER/u1_logs
 export PYTHONNOUSERSITE=1 WANDB_MODE=disabled HDF5_USE_FILE_LOCKING=FALSE HYDRA_FULL_ERROR=1
 unset PYTHONPATH
+
+# Hydra allows one choice per config group, so A selects the original space block here
+# and the other variants select theirs through VARIANT_ARGS.
+if [ "$VARIANT" = "A" ]; then
+  VARIANT_ARGS="model/processor/space_mixing=full_spatial_attention"
+else
+  # The variant's block settings, one Hydra override per line (walrus/models/u1/variants.py).
+  VARIANT_ARGS=$($PYTHON -m walrus.models.u1.variants $VARIANT | tr '\n' ' ')
+fi
 
 hostname
 nvidia-smi --query-gpu=name,memory.total --format=csv
@@ -39,7 +54,7 @@ $PYTHON train.py \
   model=isotropic_model \
   trainer=defaults \
   server=local \
-  data=Leonardo_turbulent_radiative_layer_2D \
+  data=Leonardo_planetswe \
   data.well_base_path=$DATA \
   data/field_index_map_override=full_well_field_index \
   optimizer=adam \
@@ -58,8 +73,7 @@ $PYTHON train.py \
   model.intermediate_dim=352 \
   model.groups=16 \
   model.override_dimensionality=3 \
-  model.drop_path=0.05 \
-  model/processor/space_mixing=full_spatial_attention \
+  model.drop_path=0.0 \
   model.processor.space_mixing.num_heads=16 \
   model.processor.time_mixing.num_heads=16 \
   model.causal_in_time=True \
@@ -79,10 +93,11 @@ $PYTHON train.py \
   experiment=defaults \
   finetuning_mods=defaults \
   ++experiment_dir=$LOGS \
-  model.hidden_dim=768 \
+  model.hidden_dim=512 \
   model.processor_blocks=$BLOCKS \
-  model.processor.space_mixing.mlp_dim=1360 \
+  model.processor.space_mixing.mlp_dim=768 \
   model.gradient_checkpointing_freq=$CHECKPOINT_FREQ \
+  $VARIANT_ARGS \
   name=$NAME \
   logger=none \
   trainer.log_interval=10 \

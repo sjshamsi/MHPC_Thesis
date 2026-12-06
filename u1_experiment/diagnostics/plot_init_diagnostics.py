@@ -16,7 +16,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import MaxNLocator  # noqa: E402
+from matplotlib.ticker import (  # noqa: E402
+    FixedLocator,
+    FormatStrFormatter,
+    MaxNLocator,
+    NullLocator,
+)
 
 # Quantities that live in [0, 1]; drawn on a fixed 0-1 axis so small wiggles don't look large.
 BOUNDED_KEYS = ["token_similarity", "two_sample_abs_c", "rotated_abs_c"]
@@ -127,6 +132,20 @@ def plot_by_block(groups, path):
     plt.close(figure)
 
 
+def swept_sigmas(groups):
+    # A and B have no sigma_w (they use Walrus's own init), so their placeholder value
+    # gets no tick.
+    values = []
+    for variant, runs in groups.items():
+        if variant in ("A", "B"):
+            continue
+        for result in runs:
+            if result["sigma_w"] not in values:
+                values.append(result["sigma_w"])
+    values.sort()
+    return values
+
+
 def last_block_value(result, key):
     return mean(result["blocks"][-1][key])
 
@@ -145,6 +164,11 @@ def plot_by_sigma(groups, path):
             axis.plot(sigmas, values, color=VARIANT_COLOURS.get(variant, "#7f7f7f"), linewidth=2, marker="o",
                       markersize=4, label=variant)
         axis.set_xscale("log")
+        # Ticks at the swept values only; log axes otherwise print crowded minor labels.
+        axis.xaxis.set_major_locator(FixedLocator(swept_sigmas(groups)))
+        axis.xaxis.set_major_formatter(FormatStrFormatter("%g"))
+        axis.xaxis.set_minor_locator(NullLocator())
+        axis.tick_params(axis="x", labelrotation=45)
         if key == "grad_norm":
             axis.set_yscale("log")
         else:

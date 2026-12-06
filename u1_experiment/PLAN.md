@@ -84,6 +84,7 @@ PYTHONNOUSERSITE=1 python -m pip install --prefer-binary -e ".[test]"
 - Download started 2026-12-06 from the login node: `the-well-download --base-path /scratch/sshamsi/the_well --dataset planetswe` (log in `u1_experiment/logs/download_planetswe.log`). The Walrus override is `data.well_base_path=/scratch/sshamsi/the_well/datasets/`, with the data config `Leonardo_planetswe`.
 - From the dataset card: 185.8 GB; 40 trajectories of 3 model years, each 3,024 time steps of $256 \times 512$ (latitude $\times$ longitude; a "day" is 24 steps and a "year" 1,008); fields `height` (scalar) and `velocity` (vector); boundary conditions "spherical".
 - Space: the scratch quota is about 4.8 TB, with 17.6 GB used before the download, so it fits easily.
+- Downloaded and checked on 2026-12-06 (178 GB on disk; every file opens with `h5py`). Each trajectory is stored as 3 files of 1,008 steps (one model year each), named `planetswe_IC<nn>_s<1,2,3>.hdf5`. Splits: train 96 files (initial conditions 00–31), valid 12 files (32–35), test 12 files (36–39). Fields `height` $(1, 1008, 256, 512)$ and `velocity` $(1, 1008, 256, 512, 2)$; grid `equiangular`; boundary conditions periodic in longitude (`phi_periodic`) and open in latitude (`theta_open`).
 - When the download finishes, check and record: files and trajectories per split, the time steps and grid, and how the boundary conditions appear in the files (presumably periodic in longitude; check what the latitude edges are).
 
 `turbulent_radiative_layer_2D` (the earlier choice, kept as a fallback):
@@ -372,14 +373,14 @@ Status on 2026-12-06: the Iqbal paper (§1–4) and its code, and the Walrus pap
 
 Use `planetswe` (download in §1.4). The user chose it over the earlier `turbulent_radiative_layer_2D` for its rollout stability. Reasons:
 - Rollouts: the dataset card says the system "becomes stable making this a good system for exploring long run stability of models". A dataset whose rollouts can stay stable leaves room to see differences between variants, rather than all of them blowing up.
-- Long trajectories: 3,024 steps each, so rollouts are not limited by the data (TRL2D allowed at most about 95). PT9 validates over 60 steps during training (`trainer.max_rollout_steps=60`); re-evaluate the checkpoints that matter over much longer rollouts, several hundred steps.
+- Long trajectories: 3,024 steps each, stored as three 1,008-step files, so one rollout can run up to about 1,000 steps within a file (TRL2D allowed at most about 95). PT9 validates over 60 steps during training (`trainer.max_rollout_steps=60`); re-evaluate the checkpoints that matter over much longer rollouts, several hundred steps.
 - It is a flow with moving structures (rotating shallow water with Earth-like topography and daily and annual forcing), so the phase-drift metric (§8.5) applies, along longitude.
 - It is in the user's PT9 mixture, so the thesis models have trained on it.
 - A data config already exists (`Leonardo_planetswe`) and works with a `well_base_path` override.
 
 Its costs:
 - 185.8 GB to download (it fits; §1.4), and $256 \times 512$ is about 2.7 times the pixels of TRL2D. Whether that means more tokens depends on how the encoder's stride adapts; the new timing run (§8.2) will tell.
-- Only 40 trajectories in total, so the validation split is small (check how many after the download). Report spread across trajectories, not just means.
+- Only 40 trajectories in total. The validation split has 4 initial conditions (12 files, 3 segments each), so it is small, and segments of the same initial condition are not independent. Report spread across the 4 initial conditions, not just means.
 - The forcing has a daily (24-step) and annual (1,008-step) cycle. With `n_steps_input` 6, the model cannot see where in the cycle it is from a short window alone, which may limit long rollouts for every variant equally.
 - The grid is latitude $\times$ longitude on a sphere, so cells near the poles are much smaller than at the equator. Keep this in mind when reading spectra (§8.5).
 
@@ -465,7 +466,8 @@ All variants share the encoder and decoder, the data, the PT9 settings (§8.2), 
 - Depth: 6 blocks for the main comparison, as in the grid shape. At 6 blocks the D-against-G effect may be too small to see (§4.3, risk 8). If the init diagnostics or the first runs show no difference, propose deeper D and G runs (for example 12 or 24 blocks at the same width) to the user. The narrower model makes depth cheaper than it was at H768.
 - Precision: fp32 for all variants.
 - Seeds: 1 for the first pass; 2–3 for D and G if the first pass shows a difference.
-- Cost: not yet measured. The H768/L12 timing on TRL2D (§1.5) no longer applies. First redo the timing run on `planetswe` at H512/L6/M768 (original blocks, a few minutes on one P100), check GPU memory and whether gradient checkpointing is needed, and then estimate:
+- Cost, measured on 2026-12-06 on `planetswe` (one P100, PT9 settings, see `LOG.md`): 0.95 s per micro-batch of 2 for A, 0.88 s for D and G; GPU memory 5.6–6.9 GB, so no gradient checkpointing. A PT9-style epoch of 2,000 micro-batches is $2000 \times 0.95\,\text{s} \approx 32$ min of training. Rollout validation costs about 0.6 s per step per batch, so 60 steps $\times$ 20 batches is about 13 min. Init diagnostics (§8.3) on `planetswe`: $\sigma_c$ between 0.69 and 0.96; D keeps the rotated-input phase exactly, G does not; token similarity reaches 0.97–1.00 by block 6 in D and G (rank collapse at init); $\sigma_w = 1.33$ chosen for D and G.
+- Cost (history): before measuring, the plan said: not yet measured. The H768/L12 timing on TRL2D (§1.5) no longer applies. First redo the timing run on `planetswe` at H512/L6/M768 (original blocks, a few minutes on one P100), check GPU memory and whether gradient checkpointing is needed, and then estimate:
   - seconds per micro-batch of 2 and per optimiser step (4 micro-batches);
   - minutes per PT9-style epoch of 2,000 micro-batches;
   - samples per 12 h job.

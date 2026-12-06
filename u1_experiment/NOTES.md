@@ -32,3 +32,4 @@ PYTHONNOUSERSITE=1 python -m pip install --prefer-binary -e ".[test]"
 
 - The system `git` is 1.8.3.1; load `git/2.27` or `git/2.18`. With 2.18, use `git checkout -b`, as `git switch` is missing.
 - The GitHub key is `~/.ssh/Uly2GH`, which SSH does not try by default.
+- `planetswe`: /scratch/sshamsi/the_well/datasets/planetswe (178 GB). 40 initial conditions $\times$ 3 files of 1,008 steps; valid = IC32–35, test = IC36–39.

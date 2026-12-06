@@ -1,0 +1,6 @@
+cn11-13
+name, memory.total [MiB]
+Tesla P100-PCIE-16GB, 16384 MiB
+Tesla P100-PCIE-16GB, 16384 MiB
+variant A, sigma_w 1.0, epochs 6
+variant overrides: model/processor/space_mixing=full_spatial_attention

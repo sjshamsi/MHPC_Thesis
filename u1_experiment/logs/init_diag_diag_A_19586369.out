@@ -1,0 +1,50 @@
+cn11-02
+name, memory.total [MiB]
+Tesla P100-PCIE-16GB, 16384 MiB
+Tesla P100-PCIE-16GB, 16384 MiB
+[2026-12-06 15:36:09,740][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_maze dataset
+[2026-12-06 15:36:09,743][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_inclusions dataset
+[2026-12-06 15:36:09,745][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_discontinuous dataset
+[2026-12-06 15:36:09,747][walrus.data.multidataset][WARNING] - Failed to load active_matter dataset
+[2026-12-06 15:36:09,749][walrus.data.multidataset][WARNING] - Failed to load convective_envelope_rsg dataset
+[2026-12-06 15:36:09,751][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_openBC dataset
+[2026-12-06 15:36:09,753][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_periodicBC dataset
+[2026-12-06 15:36:09,755][walrus.data.multidataset][WARNING] - Failed to load helmholtz_staircase dataset
+[2026-12-06 15:36:09,757][walrus.data.multidataset][WARNING] - Failed to load MHD_64 dataset
+[2026-12-06 15:36:09,759][walrus.data.multidataset][WARNING] - Failed to load MHD_256 dataset
+[2026-12-06 15:36:09,760][walrus.data.multidataset][WARNING] - Failed to load gray_scott_reaction_diffusion dataset
+[2026-12-06 15:36:10,782][walrus.data.multidataset][WARNING] - Failed to load post_neutron_star_merger dataset
+[2026-12-06 15:36:10,784][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard dataset
+[2026-12-06 15:36:10,785][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard_uniform dataset
+[2026-12-06 15:36:10,787][walrus.data.multidataset][WARNING] - Failed to load rayleigh_taylor_instability dataset
+[2026-12-06 15:36:10,788][walrus.data.multidataset][WARNING] - Failed to load shear_flow dataset
+[2026-12-06 15:36:10,791][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_64 dataset
+[2026-12-06 15:36:10,796][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_128 dataset
+[2026-12-06 15:36:10,800][walrus.data.multidataset][WARNING] - Failed to load turbulence_gravity_cooling dataset
+[2026-12-06 15:36:12,176][walrus.data.multidataset][WARNING] - Failed to load turbulent_radiative_layer_3D dataset
+[2026-12-06 15:36:12,178][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability dataset
+[2026-12-06 15:36:12,180][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability_v2 dataset
+/home/sshamsi/Walrus_Side/walrus_u1/walrus/models/temporal_blocks/axial_time_attention.py:38: FutureWarning: `nn.init.kaiming_uniform` is now deprecated in favor of `nn.init.kaiming_uniform_`.
+  init.kaiming_uniform(
+
+variant A, sigma_w 1.0, loss 0.7107
+block  order    rms   tok_sim  |C|_ab  |C|_rot  argC_rot  grad
+    0  0.641  0.607    0.346   0.621    1.000     1.000       nan
+    1  0.641  0.607    0.346   0.621    1.000     1.000  2.01e-03
+    2  0.641  0.607    0.346   0.621    1.000     1.000  2.00e-03
+    3  0.641  0.607    0.346   0.621    1.000     1.000  2.02e-03
+    4  0.641  0.607    0.346   0.621    1.000     1.000  1.93e-03
+    5  0.641  0.607    0.346   0.621    1.000     1.000  1.95e-03
+    6  0.641  0.607    0.346   0.621    1.000     1.000  2.00e-03
+   1/space: entropy/log n 0.944, alpha 0.286
+    1/time: entropy/log n 0.798, alpha 0.991
+   2/space: entropy/log n 0.946, alpha 0.279
+    2/time: entropy/log n 0.762, alpha 0.992
+   3/space: entropy/log n 0.943, alpha 0.290
+    3/time: entropy/log n 0.809, alpha 0.991
+   4/space: entropy/log n 0.944, alpha 0.270
+    4/time: entropy/log n 0.770, alpha 0.991
+   5/space: entropy/log n 0.945, alpha 0.284
+    5/time: entropy/log n 0.753, alpha 0.990
+   6/space: entropy/log n 0.944, alpha 0.266
+    6/time: entropy/log n 0.766, alpha 0.991
