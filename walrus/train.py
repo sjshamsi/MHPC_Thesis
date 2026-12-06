@@ -17,8 +17,9 @@ from walrus.data.well_to_multi_transformer import (
 from walrus.optim.optim_utils import (
     build_param_groups,
 )
+from walrus.optim.schedulers import InverseSqrtLinearWarmupSqrtCooldown
 from walrus.trainer.checkpoints import CheckPointLoader
-from walrus.trainer.training import Trainer
+from walrus.trainer.training import LR_SCHEDULER_STEPS_KEY, Trainer
 from walrus.utils.distribution_utils import (
     configure_distribution,
     distribute_model,
@@ -64,6 +65,41 @@ logger.info(f"Run training script for {CONFIG_PATH}")
 
 # import warnings
 # warnings.filterwarnings("ignore")
+
+
+def scheduler_steps_on_resume(
+    completed_epochs: int, saved_steps: Optional[int], step_mult_factor: float
+) -> int:
+    """How many times the LR scheduler had stepped when the run being resumed was saved.
+
+    0 for a fresh run. Checkpoints saved since 2026-12 store the count in their metadata
+    (saved_steps), which is exact. For older checkpoints it is estimated from the completed
+    epochs: one step per epoch for a per-epoch schedule (step_mult_factor 1), or
+    step_mult_factor optimizer steps per epoch for a per-step schedule. For example, 4 epochs
+    with max_samples=2000 and grad_acc_steps=4 give 4 * 500 = 2000 steps.
+    """
+    if completed_epochs == 0:
+        return 0
+    if saved_steps is not None:
+        return int(saved_steps)
+    estimate = int(round(completed_epochs * step_mult_factor))
+    if step_mult_factor != 1:
+        logger.warning(
+            "Checkpoint has no saved LR scheduler step count; assuming %d optimizer steps "
+            "(%d epochs x %g steps per epoch). This is wrong if epochs had fewer steps, "
+            "e.g. when a small dataset ran out before max_samples.",
+            estimate,
+            completed_epochs,
+            step_mult_factor,
+        )
+    return estimate
+
+
+def lr_depends_only_on_step(lr_scheduler) -> bool:
+    """True if the scheduler computes each lr from its step count alone, not from the
+    previous lr. Such a scheduler gives the right lr on resume by itself, even if
+    max_epoch or the cooldown length changed (extending a finished run)."""
+    return isinstance(lr_scheduler, InverseSqrtLinearWarmupSqrtCooldown)
 
 
 def load_from_coalesced_checkpoint(
@@ -234,7 +270,8 @@ def train(
     # Set start epoch to 1 before potential retrieval from checkpoint
     # honestly forget why this is 1 and not 0, might have just been aesthetics in the loop printout
     start_epoch = 1
-    last_epoch = -1  # Default for Pytorch
+    completed_epochs = 0  # Epochs already trained, if resuming
+    saved_scheduler_steps = None  # The scheduler's step count saved in the checkpoint, if any
     val_loss = torch.tensor(float("inf"))
     # Checkpointer manages standard path checkpoint loading/saving - step 3 in the above logic
     logger.info(f"Instantiate checkpointer {cfg.checkpoint._target_}")
@@ -278,9 +315,10 @@ def train(
                     f"Resume from epoch {epoch} with validation loss {val_loss}"
                 )
                 start_epoch = 1 if epoch is None else epoch + 1
-                last_epoch = (
-                    start_epoch - 1
-                )  # Set last_epoch to the last completed epoch
+                completed_epochs = start_epoch - 1
+                saved_scheduler_steps = checkpointer.loaded_metadata.get(
+                    LR_SCHEDULER_STEPS_KEY
+                )
     if hasattr(cfg, "lr_scheduler"):
         # Instantiate LR scheduler
         logger.info(f"Instantiate learning rate scheduler {cfg.lr_scheduler._target_}")
@@ -294,15 +332,21 @@ def train(
             step_mult_factor = 1
 
         resumed_lrs = [group["lr"] for group in optimizer.param_groups]
+        scheduler_steps = scheduler_steps_on_resume(
+            completed_epochs, saved_scheduler_steps, step_mult_factor
+        )
+        # The constructor steps once, so start one below the count to land exactly on it.
         lr_scheduler: Optional[torch.optim.lr_scheduler._LRScheduler] = instantiate(
             cfg.lr_scheduler,
             optimizer=optimizer,
             max_epochs=cfg.trainer.max_epoch,
             step_mult_factor=step_mult_factor,
-            last_epoch=max(-1, last_epoch - 1),
+            last_epoch=scheduler_steps - 1,
         )
-        if last_epoch > 0:
-            # On resume the checkpoint already holds this epoch's lr, but the scheduler's constructor steps once more. Schedulers that scale the current lr (InverseSqrtLinearRamps) would apply that step's factor twice, so put it back.
+        if completed_epochs > 0 and not lr_depends_only_on_step(lr_scheduler):
+            # The checkpoint already holds the next lr, but the constructor's step applied
+            # that step's factor a second time for schedulers that scale the current lr
+            # (InverseSqrtLinearRamps), so put the checkpoint's lr back.
             for group, lr in zip(optimizer.param_groups, resumed_lrs):
                 group["lr"] = lr
     else:

@@ -42,6 +42,68 @@ from walrus.utils.flops import (
 
 logger = logging.getLogger(__name__)
 
+# Key in each checkpoint's metadata.pt: how many times the LR scheduler has stepped (its
+# last_epoch). train.py reads it on resume so the schedule continues from the same point,
+# also for per-step schedules, where it counts optimizer steps rather than epochs.
+LR_SCHEDULER_STEPS_KEY = "lr_scheduler_steps"
+
+
+class GradNormStats:
+    """Gradient-norm statistics over one epoch's optimizer steps.
+
+    Each step's norm is the total norm of all gradients before clipping. The sums stay as
+    tensors on the device, so recording a step doesn't wait for the GPU; they are read once,
+    in summary(), at the end of the epoch.
+    """
+
+    def __init__(self, device, clip_value: float):
+        self.clip_value = clip_value
+        self.steps = 0
+        self.total = torch.zeros((), device=device)
+        self.largest = torch.zeros((), device=device)
+        self.clipped = torch.zeros((), device=device)
+
+    def add(self, norm: torch.Tensor) -> None:
+        norm = norm.detach().float().to(self.total.device)
+        self.steps += 1
+        self.total += norm
+        self.largest = torch.maximum(self.largest, norm)
+        if self.clip_value > 0:
+            self.clipped += (norm > self.clip_value).float()
+
+    def summary(self) -> dict[str, float]:
+        """For example {"avg_grad_norm": 2.1, "max_grad_norm": 9.7, "clipped_fraction": 0.004}.
+
+        clipped_fraction is the share of optimizer steps whose norm was above the clip
+        value; it is left out when clipping is off. Empty if no step was recorded.
+        """
+        if self.steps == 0:
+            return {}
+        logs = {
+            "avg_grad_norm": self.total.item() / self.steps,
+            "max_grad_norm": self.largest.item(),
+        }
+        if self.clip_value > 0:
+            logs["clipped_fraction"] = self.clipped.item() / self.steps
+        return logs
+
+    def describe(self, epoch: int, max_epoch: int) -> str:
+        """One line for the .out log, for example
+        "Epoch 3/100: gradient norm avg 2.1, max 9.7, clipped 2/500 optimizer steps (clip 10)"."""
+        logs = self.summary()
+        if not logs:
+            return f"Epoch {epoch}/{max_epoch}: gradient norm not recorded (no optimizer step)"
+        line = (
+            f"Epoch {epoch}/{max_epoch}: gradient norm avg {logs['avg_grad_norm']:.4g}, "
+            f"max {logs['max_grad_norm']:.4g}"
+        )
+        if self.clip_value > 0:
+            n_clipped = round(logs["clipped_fraction"] * self.steps)
+            line += f", clipped {n_clipped}/{self.steps} optimizer steps (clip {self.clip_value:g})"
+        else:
+            line += f", over {self.steps} optimizer steps (no clipping)"
+        return line
+
 
 def log_all_time_metrics(
     time_logs: dict,
@@ -273,7 +335,11 @@ class Trainer:
         skip_spectral_metrics:
             A boolean flag to skip spectral metrics during validation since they can be memory hungry.
         gradient_log_level:
-            An integer representing the level of gradient logging. 0 is no logging, 1 full synced gradient only
+            The on/off switch for gradient-norm logging. 0 (default): nothing logged. 1: each
+            epoch, log the average and largest total gradient norm (before clipping) over the
+            optimizer steps, and the fraction of steps clipped, to W&B (avg_grad_norm,
+            max_grad_norm, clipped_fraction) and as one line in the .out log. Training is the
+            same either way: with clipping on, the norm is the one clipping already computes.
         log_interval:
             An integer representing how often to log training information. This results in gpu-cpu sync.
         wandb_logging:
@@ -428,6 +494,13 @@ class Trainer:
         """Save the model checkpoint.
         Force checkpointing if last.
         """
+        extra_metadata = {}
+        if self.flop_accountant is not None:
+            extra_metadata["flop_accountant"] = self.flop_accountant.state_dict()
+        if self.lr_scheduler is not None:
+            # The scheduler has already stepped for this epoch, so this is the count a
+            # resumed run must continue from (see train.py).
+            extra_metadata[LR_SCHEDULER_STEPS_KEY] = self.lr_scheduler.last_epoch
         checkpoint_future = self.checkpointer.save_if_necessary(
             self.model,
             self.optimizer,
@@ -435,13 +508,30 @@ class Trainer:
             epoch,
             force=last,
             local=self.distribution_type.upper() in ["LOCAL", "DDP"],
-            extra_metadata=(
-                {"flop_accountant": self.flop_accountant.state_dict()}
-                if self.flop_accountant is not None
-                else None
-            ),
+            extra_metadata=extra_metadata or None,
         )
         return checkpoint_future
+
+    def clip_and_measure_gradients(self) -> Optional[torch.Tensor]:
+        """Clip the gradients if clip_gradient > 0, and return their total norm before clipping.
+
+        Clipping already computes the norm (for FSDP, across all shards), so reusing it costs
+        nothing extra. Without clipping, the norm is computed only if gradient logging is on.
+        Returns None when nothing needs the norm.
+        """
+        if self.clip_gradient > 0:
+            if hasattr(self.model, "clip_grad_norm_"):  # FSDP
+                return self.model.clip_grad_norm_(self.clip_gradient, norm_type=2.0)
+            return torch.nn.utils.clip_grad_norm_(
+                self.model.parameters(), self.clip_gradient, norm_type=2.0
+            )
+        if self.gradient_log_level >= 1:
+            if hasattr(self.model, "sharding_strategy"):  # FSDP
+                return get_grad_norm_fsdp(
+                    self.model, self.rank, self.world_size, self.model.sharding_strategy
+                )
+            return get_grad_norm_local(self.model)
+        return None
 
     def rollout_model(self, model, batch, formatter, train=True, fake_pass=False):
         """Rollout the model for as many steps as we have data for.
@@ -1057,8 +1147,7 @@ class Trainer:
         """Train the model for one epoch by looping over the dataloader."""
         self.model.train()
         epoch_loss = 0.0
-        avg_grad_norm = torch.tensor(0.0).to(self.device)
-        last_grad_norm = torch.tensor(0.0).to(self.device)
+        grad_stats = GradNormStats(self.device, self.clip_gradient)
         train_logs: dict[str, Any] = {}
         batch_start = time.time()
         interval_start = time.time()
@@ -1145,29 +1234,9 @@ class Trainer:
             if update_grad:
                 if self.clip_gradient > 0 or self.gradient_log_level > 0:
                     self.grad_scaler.unscale_(self.optimizer)
-                if self.gradient_log_level == 1:
-                    if hasattr(self.model, "sharding_strategy"):
-                        last_grad_norm = get_grad_norm_fsdp(
-                            self.model,
-                            self.rank,
-                            self.world_size,
-                            self.model.sharding_strategy,
-                        )
-                    else:
-                        last_grad_norm = get_grad_norm_local(self.model)
-                        avg_grad_norm += last_grad_norm.detach() / (
-                            len(dataloader) / grad_acc_steps
-                        )
-                if self.clip_gradient > 0:
-                    if hasattr(self.model, "clip_grad_norm_"):
-                        self.model.clip_grad_norm_(
-                            self.clip_gradient,
-                            norm_type=2.0,
-                        )
-                    else:
-                        torch.nn.utils.clip_grad_norm_(
-                            self.model.parameters(), self.clip_gradient, norm_type=2.0
-                        )
+                grad_norm = self.clip_and_measure_gradients()
+                if self.gradient_log_level >= 1 and grad_norm is not None:
+                    grad_stats.add(grad_norm)
                 self.grad_scaler.step(self.optimizer)
                 self.grad_scaler.update()
                 self.optimizer.zero_grad()  # Set to none is now default\
@@ -1218,7 +1287,8 @@ class Trainer:
             # All-reduces across ranks, so every rank must reach this.
             train_logs |= self.flop_accountant.epoch_metrics(time.time() - epoch_start)
         if self.gradient_log_level >= 1:
-            train_logs["avg_grad_norm"] = avg_grad_norm.item()
+            train_logs |= grad_stats.summary()
+            logger.info(grad_stats.describe(epoch, self.max_epoch))
         if self.lr_scheduler:
             if not self.lr_scheduler_per_step:
                 self.lr_scheduler.step()

@@ -23,7 +23,7 @@ prediction_type: delta # Options full, delta. Full predicts full field. Delta pr
 grad_acc_steps: 4 # Gradient accumulation rate. Increases batch size, decreases number of optimization steps.
 image_validation: True  # Write out plots to disk
 video_validation: True # Write out videos to disk
-gradient_log_level: 0 # 0 is none, 1 is full norm only, higher not implemented
+gradient_log_level: 0 # 0 is off; 1 logs avg/max gradient norm and the fraction of clipped steps per epoch (W&B + .out)
 clip_gradient: 5.0 # Gradient clipping
 log_interval: 10 # How often to log training metrics to screen (causes GPU sync)
 loss_multiplier: 100. # Multiply the loss by this factor out of underflow paranoia. 

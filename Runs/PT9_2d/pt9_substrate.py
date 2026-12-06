@@ -22,8 +22,8 @@ test pass after training does the same over the test splits. That would add hour
 3-epoch roofline and distort its timing. Full-split scores come from re-evaluating
 chosen checkpoints (§3.4 spot-check, §5.3b), not from the end of every training run.
 
-Seed: `seed=0` is pinned below; a generator that varies it must replace that entry rather
-than append a second one. On the addseed branch every random draw of epoch e on rank r
+Seed: `seed=0` is pinned below; a generator that varies it (or `optimizer.lr`, as the LR
+probes do) must replace that entry rather than append a second one. On the addseed branch every random draw of epoch e on rank r
 is a function of (seed, r, e), so a chain link that resumes replays the uninterrupted run
 (Docs/determinism.md); keep data_workers and the GPU count fixed within a chain.
 
@@ -81,6 +81,10 @@ SUBSTRATE: List[str] = [
     "trainer.enable_amp=False",
     "trainer.grad_acc_steps=4",
     "trainer.clip_gradient=10",
+    # Per-epoch avg/max gradient norm and fraction of clipped steps, to W&B and one .out line
+    # (Docs/lr_resume_and_grad_logging.md). Logging only: training is identical. Runs made
+    # before 2026-12-06 have no gradient logs.
+    "trainer.gradient_log_level=1",
     "trainer.prediction_type=delta",
     "data.module_parameters.batch_size=2",
     "data.module_parameters.n_steps_input=6",
