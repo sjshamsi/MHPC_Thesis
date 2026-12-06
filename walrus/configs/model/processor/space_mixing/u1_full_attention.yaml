@@ -1,0 +1,14 @@
+# U(1) side experiment: configurable space block (walrus/models/u1/space_block.py).
+# Defaults are variant D of u1_experiment/PLAN.md (section 8.1); other variants
+# override the flags on the command line.
+_partial_: true
+_target_: walrus.models.u1.space_block.U1FullAttention
+num_heads: 12
+mlp_dim:
+weights: u1                 # u1 | generic | original
+block_input: radial_tanh    # radial_tanh | u1_rms_norm | rms_group_norm | elementwise_tanh | none
+ff_activation: radial_tanh  # radial_tanh | swiglu | elementwise_tanh
+qk_norm: head_rms           # head_rms | layernorm | none
+use_residual: false
+use_layer_scale: false
+init_sigma_w: 1.0

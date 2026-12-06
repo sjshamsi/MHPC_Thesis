@@ -100,3 +100,7 @@ Docs/
 
 # Ignore VSCode settings
 .vscode/
+
+# U(1) side experiment: third-party code and paper PDFs, not for commit
+u1_experiment/ref/
+u1_experiment/papers/

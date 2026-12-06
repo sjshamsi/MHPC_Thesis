@@ -1,0 +1,35 @@
+cn11-10
+Sun Dec  6 03:38:58 2026       
++-----------------------------------------------------------------------------+
+| NVIDIA-SMI 525.85.05    Driver Version: 525.85.05    CUDA Version: 12.0     |
+|-------------------------------+----------------------+----------------------+
+| GPU  Name        Persistence-M| Bus-Id        Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp  Perf  Pwr:Usage/Cap|         Memory-Usage | GPU-Util  Compute M. |
+|                               |                      |               MIG M. |
+|===============================+======================+======================|
+|   0  Tesla P100-PCIE...  Off  | 00000000:81:00.0 Off |                    0 |
+| N/A   34C    P0    31W / 250W |      0MiB / 16384MiB |      0%      Default |
+|                               |                      |                  N/A |
++-------------------------------+----------------------+----------------------+
+|   1  Tesla P100-PCIE...  Off  | 00000000:87:00.0 Off |                    0 |
+| N/A   35C    P0    25W / 250W |      0MiB / 16384MiB |      1%      Default |
+|                               |                      |                  N/A |
++-------------------------------+----------------------+----------------------+
+                                                                               
++-----------------------------------------------------------------------------+
+| Processes:                                                                  |
+|  GPU   GI   CI        PID   Type   Process name                  GPU Memory |
+|        ID   ID                                                   Usage      |
+|=============================================================================|
+|  No running processes found                                                 |
++-----------------------------------------------------------------------------+
+torch 2.5.1+cu124 cuda available: True
+Tesla P100-PCIE-16GB 17.066622976 GB
+compute capability 6 0
+matmul ok True
+conv3d forward and backward ok
+attention ok True
+--- internet from the compute node
+curl: (7) Failed connect to api.wandb.ai:443; No route to host
+000
+no connection
