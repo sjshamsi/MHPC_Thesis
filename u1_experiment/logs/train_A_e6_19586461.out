@@ -2074,3 +2074,5 @@ experiment_dir: /scratch/sshamsi/u1_logs
 	 Data: planetswe                       , loss  3.3674, mem  5.63 GB, total_time 4.044s, data 0.0071s, fwd 6.981s, bw 0.614s, opt 0.001s
 [2026-12-06 20:46:57,346][walrus.trainer.training][INFO] - Epoch    4, Batch 641/2000, Rank   0, SyncStep: False:
 	 Data: planetswe                       , loss  3.8575, mem  5.44 GB, total_time 4.447s, data 0.0009s, fwd 0.301s, bw 0.401s, opt 0.002s
+[2026-12-06 20:47:37,301][walrus.trainer.training][INFO] - Epoch    4, Batch 651/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.4671, mem  5.63 GB, total_time 4.008s, data 0.0008s, fwd 4.260s, bw 1.663s, opt 0.005s
