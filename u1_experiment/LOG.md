@@ -66,3 +66,26 @@
 - Plot: x-axis ticks fixed to the swept $\sigma_w$ values.
 - New `u1_experiment/train_variant.sh <variant> <sigma_w> <epochs>` for the short runs. Hydra config resolved for D and A with `--cfg job` (no training). Deviations from PT9 beyond those already agreed: warm-up and cool-down 1 epoch each, per optimiser step (PT9's 10 epochs would leave a 6-epoch run in warm-up throughout); checkpoints every 2 epochs.
 - User approved the short runs. Submitted on gpu2, all started at once on 2026-12-06 16:17: A (19586461, `train_variant.sh A 1.0 6`; A ignores sigma_w), D at $\sigma_w = 1.33$ (19586462), G at $\sigma_w = 1.33$ (19586463); 6 epochs each, 5 h limit, about 12 GPU-hours expected. Outputs in `/scratch/sshamsi/u1_logs/u1_<variant>_s<sigma>_e6*`, W&B offline in `/scratch/sshamsi/u1_logs/wandb`.
+- Started `u1_experiment/RESULTS.md` (PLAN.md §9): cost table and the Q1 initialisation results with their sources; Q2 and Q3 sections to fill when the runs finish.
+- Wrote `u1_experiment/EXPLAINED.md`: a plain-language walkthrough of the variants (settings, what each one tests, the key comparisons) and of the Q1 initialisation results. Linked from RESULTS.md.
+- Status check at 19:34–20:04.
+  - D (19586462) failed after 2 h 51 min, at the start of its epoch-5 rollout validation: `FileNotFoundError: 'ffmpeg'` when writing the validation video (`training.py:871`; Walrus catches only `CalledProcessError` there). Ulysses has no ffmpeg module. Epochs 1–5 trained; the last checkpoint is `step_4` (after epoch 4), and epoch 5 is lost because the checkpoint is written after validation.
+  - Built ffmpeg 9.0.1 with static libx264 from source (`u1_experiment/build_ffmpeg.sh`, adapted from the user's Leonardo script; gnu8/8.3.0, no `-march`), linked as `~/.local/bin/ffmpeg`, which is on the PATH of the running jobs. Tested with Walrus's exact encode command on the login node. A test on a cn11 compute node did not get a slot within 2 min, so G's epoch-5 rollout is the first real test.
+  - A (19586461) slowed from 0.95 s to 2–5 s per micro-batch from late epoch 1 (epoch 2 took 75 min, against 36 min for D); G slowed in epoch 3 (62 min). Neither node is shared and host memory is about 30 GB of 48. Most likely /scratch load: A had read 814 GB and G 1.2 TB by 19:35 (sstat MaxDiskRead). A cannot finish 6 epochs within its 5 h limit.
+  - Losses so far (training loss is the epoch mean; valid loss is Walrus's short validation, 20 batches):
+
+    | Epoch | A train | A valid | D train | D valid | G train | G valid |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | 1 | 33.06 | | 52.64 | | 51.84 | |
+    | 2 | 15.86 | 0.282 | 28.94 | 0.476 | 27.50 | 0.452 |
+    | 3 | | | 25.22 | | 23.84 | |
+    | 4 | | | 24.21 | 0.441 | 22.93 | 0.413 |
+    | 5 | | | 23.32 | | | |
+
+  - Reading: D trains stably without norms or residuals (no NaN, loss falls steadily), but G is slightly ahead at every epoch and A is far ahead. No sign yet that the symmetry helps. Persistence floor still to compute.
+  - Resume caveat found in `train.py` (lines 280–302): on resume the scheduler gets `last_epoch = start_epoch - 2` in epoch units even with `lr_scheduler_per_step=True`, where it counts optimiser steps (500 per epoch). A resumed run would restart the warm-up, so resuming the short runs needs a fix in `train.py` or a fresh run.
+- 20:22: the ffmpeg fix works on the compute node. G (19586463) wrote its epoch-5 rollout videos (`viz/planetswe/rollout_video/epoch5_rank0_rollout_valid_batch{0,1}_planetswe.mp4`, 1.3 MB and 0.26 MB) and carried on. G epoch-5 training loss 22.13.
+- Persistence floor (`diagnostics/persistence_floor.py`, output `diagnostics/results/planetswe_persistence.json`): one-step full VRMSE 0.0283 (40 random windows, seed 0) and 0.0272 (400, seed 1); 60-step rollout from $t = 6$ on the 12 validation files: 0.028 at step 1 rising to 0.620 over steps 23–60. Matches Walrus's validation set-up (stride 1; rollout inputs $t = 0..5$, from `multidatamodule.py` and the_well `datasets.py`), but not its exact 40 windows.
+- Margin rule set after seeing results (the plan asked for it before; noted in RESULTS.md): trains if one-step full VRMSE $\le 0.5 \times$ persistence. A 0.22 (epoch 2), D 0.36, G 0.34 (epoch 4): all pass, and the conclusion holds for any line between about 0.4 and 1.
+- G epoch-5 rollout: full VRMSE 0.326 over 60 steps against 0.491 for persistence; ratio 0.36 at step 1, 0.70 over steps 23–60.
+- RESULTS.md §3 filled with interim numbers.
