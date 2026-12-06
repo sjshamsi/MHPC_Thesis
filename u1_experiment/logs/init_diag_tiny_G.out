@@ -1,0 +1,50 @@
+login2
+[2026-12-06 13:17:18,907][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_maze dataset
+[2026-12-06 13:17:18,911][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_inclusions dataset
+[2026-12-06 13:17:18,914][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_discontinuous dataset
+[2026-12-06 13:17:18,915][walrus.data.multidataset][WARNING] - Failed to load active_matter dataset
+[2026-12-06 13:17:18,917][walrus.data.multidataset][WARNING] - Failed to load convective_envelope_rsg dataset
+[2026-12-06 13:17:18,919][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_openBC dataset
+[2026-12-06 13:17:18,921][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_periodicBC dataset
+[2026-12-06 13:17:18,923][walrus.data.multidataset][WARNING] - Failed to load helmholtz_staircase dataset
+[2026-12-06 13:17:18,925][walrus.data.multidataset][WARNING] - Failed to load MHD_64 dataset
+[2026-12-06 13:17:18,926][walrus.data.multidataset][WARNING] - Failed to load MHD_256 dataset
+[2026-12-06 13:17:18,928][walrus.data.multidataset][WARNING] - Failed to load gray_scott_reaction_diffusion dataset
+[2026-12-06 13:17:20,639][walrus.data.multidataset][WARNING] - Failed to load planetswe dataset
+[2026-12-06 13:17:20,642][walrus.data.multidataset][WARNING] - Failed to load post_neutron_star_merger dataset
+[2026-12-06 13:17:20,644][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard dataset
+[2026-12-06 13:17:20,646][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard_uniform dataset
+[2026-12-06 13:17:20,648][walrus.data.multidataset][WARNING] - Failed to load rayleigh_taylor_instability dataset
+[2026-12-06 13:17:20,650][walrus.data.multidataset][WARNING] - Failed to load shear_flow dataset
+[2026-12-06 13:17:20,651][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_64 dataset
+[2026-12-06 13:17:20,653][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_128 dataset
+[2026-12-06 13:17:20,655][walrus.data.multidataset][WARNING] - Failed to load turbulence_gravity_cooling dataset
+[2026-12-06 13:17:20,848][walrus.data.multidataset][WARNING] - Failed to load turbulent_radiative_layer_3D dataset
+[2026-12-06 13:17:20,850][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability dataset
+[2026-12-06 13:17:20,852][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability_v2 dataset
+
+variant G, sigma_w 1.0, loss 0.3772
+block  order    rms   tok_sim  |C|_ab  |C|_rot  argC_rot  grad
+    0  0.614  0.577    0.413   0.666    1.000     1.000       nan
+    1  0.432  0.344    0.663   0.917    0.533    -0.120  3.10e-03
+    2  0.456  0.384    0.867   0.959    0.749     0.109  2.77e-03
+    3  0.421  0.333    0.903   0.970    0.732    -0.061  2.76e-03
+   1/space: entropy/log n 0.961, alpha 0.512
+    1/time: entropy/log n 0.875, alpha 0.937
+   2/space: entropy/log n 0.958, alpha 0.750
+    2/time: entropy/log n 0.870, alpha 0.993
+   3/space: entropy/log n 0.958, alpha 0.857
+    3/time: entropy/log n 0.628, alpha 0.999
+
+variant G, sigma_w 3.0, loss 0.3773
+block  order    rms   tok_sim  |C|_ab  |C|_rot  argC_rot  grad
+    0  0.614  0.577    0.413   0.666    1.000     1.000       nan
+    1  6.026  4.758    0.823   0.939    0.504     0.090  2.34e-03
+    2  7.272  5.884    0.949   0.965    0.709    -0.065  2.16e-03
+    3  6.865  5.385    0.967   0.956    0.559     0.062  1.32e-03
+   1/space: entropy/log n 0.958, alpha 0.513
+    1/time: entropy/log n 0.875, alpha 0.937
+   2/space: entropy/log n 0.963, alpha 0.750
+    2/time: entropy/log n 0.868, alpha 0.991
+   3/space: entropy/log n 0.968, alpha 0.805
+    3/time: entropy/log n 0.628, alpha 0.999
