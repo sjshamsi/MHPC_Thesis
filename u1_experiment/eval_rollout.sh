@@ -24,7 +24,7 @@
 #   raw predictions and references saved as .npy for every trajectory
 #     (dump_prediction_to_disk, num_detailed_logs 13 because the count is checked after
 #     each trajectory), for per-trajectory and spectral analysis;
-#   no videos; debug_mode off.
+#   no videos (make them afterwards on CPU with make_long_videos.sh); debug_mode off.
 #   Validation mode needs an existing run to read from: checkpoint_override points it at
 #     the training run's checkpoint folder, and prioritize_resume=False makes it load
 #     step_<epoch> rather than "last" (Walrus/utils/experiment_utils.py).

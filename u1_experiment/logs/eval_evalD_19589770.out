@@ -748,3 +748,60 @@ experiment_dir: /scratch/sshamsi/u1_logs
 [2026-12-07 03:10:58,307][walrus.trainer.training][INFO] - Epoch 7/6: starting rollout valid validation
 [2026-12-07 03:10:58,308][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=True on rank 0
 [2026-12-07 03:13:26,397][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 1/12, Rank   0: Field-time-averaged VRMSE  0.8037, mem 11.74 GB, total_time 132.293s, model 131.2891s
+[2026-12-07 03:13:31,891][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:15:33,381][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 2/12, Rank   0: Field-time-averaged VRMSE  0.8216, mem 11.74 GB, total_time 121.393s, model 120.7629s
+[2026-12-07 03:15:46,215][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:17:47,549][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 3/12, Rank   0: Field-time-averaged VRMSE  0.4978, mem 11.74 GB, total_time 121.332s, model 120.7174s
+[2026-12-07 03:18:05,040][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:20:06,386][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 4/12, Rank   0: Field-time-averaged VRMSE  0.6475, mem 11.74 GB, total_time 121.344s, model 120.7279s
+[2026-12-07 03:20:45,303][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:22:46,690][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 5/12, Rank   0: Field-time-averaged VRMSE  0.7648, mem 11.74 GB, total_time 121.385s, model 120.7687s
+[2026-12-07 03:23:00,966][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:25:02,331][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 6/12, Rank   0: Field-time-averaged VRMSE  0.6400, mem 11.74 GB, total_time 121.363s, model 120.7480s
+[2026-12-07 03:25:18,128][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:27:19,548][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 7/12, Rank   0: Field-time-averaged VRMSE  0.8236, mem 11.74 GB, total_time 121.418s, model 120.8020s
+[2026-12-07 03:27:29,139][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:29:30,547][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 8/12, Rank   0: Field-time-averaged VRMSE  0.5845, mem 11.74 GB, total_time 121.407s, model 120.7900s
+[2026-12-07 03:29:38,680][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:31:40,891][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 9/12, Rank   0: Field-time-averaged VRMSE  0.6466, mem 11.74 GB, total_time 121.995s, model 121.3678s
+[2026-12-07 03:32:06,951][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:34:08,396][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 10/12, Rank   0: Field-time-averaged VRMSE  1.0474, mem 11.74 GB, total_time 121.443s, model 120.8272s
+[2026-12-07 03:34:15,015][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:36:16,447][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 11/12, Rank   0: Field-time-averaged VRMSE  0.6936, mem 11.74 GB, total_time 121.431s, model 120.8149s
+[2026-12-07 03:36:27,350][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+[2026-12-07 03:38:28,785][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 12/12, Rank   0: Field-time-averaged VRMSE  0.7312, mem 11.74 GB, total_time 121.433s, model 120.8123s
+[2026-12-07 03:38:57,299][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps
+output_dir /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_losses/epoch_7_rank0_rollout_valid
+[2026-12-07 03:39:18,640][walrus.trainer.training][INFO] - Wrote out time logs to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_time_logs_epoch7_rank0.pkl
+[2026-12-07 03:39:18,800][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_loss_dict_epoch7_rank0.pkl
+[2026-12-07 03:39:18,810][walrus.trainer.training][INFO] - Epoch 7/6: rollout valid loss 36.58568572998047
+wandb: 
+wandb: Run history:
+wandb:                                             epoch ▁
+wandb:                                        param_norm ▁
+wandb:                                     rollout_valid ▁
+wandb:       rollout_valid_planetswe/full_MAE_T=0:1_mean ▁
+wandb:     rollout_valid_planetswe/full_MAE_T=0:1_median ▁
+wandb:        rollout_valid_planetswe/full_MAE_T=0:1_std ▁
+wandb:   rollout_valid_planetswe/full_MAE_T=106:505_mean ▁
+wandb: rollout_valid_planetswe/full_MAE_T=106:505_median ▁
+wandb:    rollout_valid_planetswe/full_MAE_T=106:505_std ▁
+wandb:       rollout_valid_planetswe/full_MAE_T=1:4_mean ▁
+wandb:                                              +713 ...
+wandb: 
+wandb: Run summary:
+wandb:                                             epoch 7
+wandb:                                        param_norm 184.2467
+wandb:                                     rollout_valid 36.58569
+wandb:       rollout_valid_planetswe/full_MAE_T=0:1_mean 0.43465
+wandb:     rollout_valid_planetswe/full_MAE_T=0:1_median 0.43582
+wandb:        rollout_valid_planetswe/full_MAE_T=0:1_std 0.07346
+wandb:   rollout_valid_planetswe/full_MAE_T=106:505_mean 40.34444
+wandb: rollout_valid_planetswe/full_MAE_T=106:505_median 36.57445
+wandb:    rollout_valid_planetswe/full_MAE_T=106:505_std 15.60297
+wandb:       rollout_valid_planetswe/full_MAE_T=1:4_mean 1.00745
+wandb:                                              +713 ...
+wandb: 
+wandb: You can sync this run to the cloud by running:
+wandb: wandb sync /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261207_031039-9u2o4zdd
+wandb: Find logs at: /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261207_031039-9u2o4zdd/logs

@@ -161,3 +161,49 @@ Paired comparison, epoch 6:
 - Caveats:
   - Only 12 trajectories from 4 validation initial conditions, so the samples are correlated; the spread between trajectories (std 0.08–0.10 over steps 23–64) is about twice the gaps between the models, and the standard error of a mean is about $0.08/\sqrt{12} \approx 0.02$–$0.03$. Unpaired, the gaps look within noise; the paired comparison above shows the D-against-G gap is not.
   - Not yet done: longer rollouts, the unstable count, spectra, phase and amplitude errors, and the order parameter during rollouts (PLAN.md §8.5).
+
+### 4.1 Long rollouts: 505 steps from the epoch-6 checkpoints
+
+Jobs 19589769 (A), 19589770 (D), 19589771 (G), `eval_rollout.sh <variant> <sigma_w> 6 500`: the 12 validation trajectories rolled out for $500 + 5 = 505$ steps from $t = 6$, raw predictions saved. Per-step VRMSE from `diagnostics/rollout_analysis.py` (outputs `diagnostics/results/planetswe_rollout505_{A,D,G,persistence}.npz`, shape (12 trajectories, 505 steps, 3 fields)); the per-trajectory 505-step means reproduce the values Walrus logs. Persistence copies frame $t = 5$ of each validation file.
+
+Median over the 12 trajectories of the full-field VRMSE:
+
+| Step | 1 | 10 | 65 | 100 | 200 | 300 | 400 | 505 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| persistence | 0.027 | 0.236 | 0.676 | 0.707 | 0.716 | 0.732 | 0.753 | 0.808 |
+| A | 0.005 | 0.055 | 0.744 | 1.49 | 124 | $2.4 \times 10^4$ | $2.7 \times 10^6$ | $6.1 \times 10^8$ |
+| D | 0.010 | 0.081 | 0.598 | 0.720 | 0.747 | 0.783 | 0.775 | 0.825 |
+| G | 0.009 | 0.077 | 0.581 | 0.725 | 0.739 | 0.790 | 0.790 | 0.813 |
+
+First step at which a trajectory's full VRMSE reaches 1 ("unstable", as in the Walrus paper):
+- A: all 12, at steps 64–119 (65, 72, 101, 85, 64, 85, 83, 84, 119, 68, 74, 102). After that the error grows exponentially, by a factor of about 160 per 100 steps (median, steps 200–500: $\ln$ slope 0.050 per step).
+- D: 4 of 12 touch 1 at some point (steps 61, 122, 270, 500); 2 end above 1; the largest final value is 1.22.
+- G: 3 of 12 touch 1 (steps 99, 369, 501); 2 end above 1; the largest final value is 1.14.
+
+D against G, paired per trajectory, mean full VRMSE over each range of steps:
+
+| Steps | D − G | $t$ | D worse in |
+| --- | --- | --- | --- |
+| 1–65 | +0.031 | +4.5 | 12 / 12 |
+| 66–200 | +0.016 | +2.0 | 9 / 12 |
+| 201–505 | +0.010 | +1.6 | 9 / 12 |
+
+Observations:
+- Walrus (A) is the best model for about 10 steps and then diverges on every trajectory. D and G never diverge: after about 100 steps they level off at a median of 0.78 over steps 101–505, slightly above persistence (0.75). So from about step 100 on, they are no better than copying the last input frame, but they stay bounded.
+- The boundedness is shared by D and G, so it does not come from the U(1) symmetry. Both have radial tanh at the input of every sub-block and no residual, so each block's output is bounded whatever its input. Variant B (Walrus weights without norms or residuals) or E (D plus a residual) would show whether removing the residual path is what matters.
+- G's lead over D shrinks with horizon and is not clear beyond step 65.
+- Caveats: these are 6-epoch models trained with a learning rate that collapsed after epoch 1 (§3.3), and the published Walrus models are far larger and trained far longer. A's divergence may be specific to this under-trained, small model.
+
+By field (median over the 12 trajectories, at steps 65 / 100 / 300 / 505):
+
+| Run | height | velocity_x | velocity_y |
+| --- | --- | --- | --- |
+| persistence | 0.39 / 0.40 / 0.45 / 0.53 | 1.03 / 1.05 / 1.06 / 1.10 | 0.62 / 0.63 / 0.69 / 0.74 |
+| A | 0.36 / 0.42 / 0.49 / 0.53 | 0.98 / 1.08 / 1.06 / 1.08 | 0.66 / 1.69 / $5.9 \times 10^4$ / $1.1 \times 10^9$ |
+| D | 0.32 / 0.40 / 0.45 / 0.51 | 0.99 / 1.10 / 1.07 / 1.13 | 0.53 / 0.64 / 0.71 / 0.75 |
+| G | 0.29 / 0.40 / 0.45 / 0.52 | 0.93 / 1.05 / 1.06 / 1.11 | 0.49 / 0.64 / 0.72 / 0.75 |
+
+- A's divergence is entirely in velocity_y (the meridional velocity). Its height and velocity_x stay as good as D's and G's for all 505 steps. The videos show velocity_y breaking into saturated stripes from about step 90.
+- velocity_x is near 1 for every model and for persistence from step 65 on, so the full-field "VRMSE ≥ 1" count above is partly driven by velocity_x and should be read with that in mind.
+
+Videos of the 505-step rollouts (trajectories 0, 1, 11; made afterwards on CPU with `diagnostics/make_long_videos.py`, jobs 19589869–71): `/scratch/sshamsi/u1_logs/u1_eval_<variant>_..._ep6_r500.../0/viz/planetswe/rollout_video/epochep6_r500_batch<j>_planetswe.mp4`, 505 frames at 16 fps (32 s). Frame $n$ is rollout step $n + 1$.
