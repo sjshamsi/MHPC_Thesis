@@ -110,7 +110,7 @@ Per processor block, with hidden size 512 and MLP size 768, the matrix sizes for
 | total | | 2,883,584 |
 
 - D has half of these: $2{,}883{,}584 / 2 = 1{,}441{,}792$.
-- Both variants also have 576 small parameters that are not weight matrices. They are most likely the per-head norm gains and the time block's relative-position bias; the 576 is inferred from the totals and was not checked item by item.
+- Both variants also have 576 small parameters that are not weight matrices: the q and k gains ($16 \times 2$ per sub-block, so 64) and the time block's relative-position table (512), as itemised in OVERVIEW.md §5.3.
 - That gives D $= 1{,}441{,}792 + 576 = 1{,}442{,}368$ and G $= 2{,}883{,}584 + 576 = 2{,}884{,}160$ per block, which match the counts in `tests/test_u1.py`.
 - Over 6 blocks: D 8,654,208 and G 17,304,960 processor parameters. The encoder and decoder (47,219,972) are the same in both.
 

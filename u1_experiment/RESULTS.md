@@ -58,58 +58,91 @@ Choice for training, fixed before any training: $\sigma_w = 1.33$ for D, the fir
 
 ## 3. Q2: short training runs
 
-Jobs 19586461 (A), 19586462 (D, $\sigma_w = 1.33$), 19586463 (G, $\sigma_w = 1.33$), started 2026-12-06 16:17; 6 epochs each, warm-up and cool-down 1 epoch each per optimiser step (`train_variant.sh`). Interim, written 20:40 while A and G were still running.
+A, D ($\sigma_w = 1.33$) and G ($\sigma_w = 1.33$), 6 epochs each, warm-up and cool-down 1 epoch each per optimiser step (`train_variant.sh`). All three completed on 2026-12-07.
 
-What happened to the runs:
-- D crashed at its epoch-5 rollout validation because Ulysses has no ffmpeg (Walrus writes a video of each rollout). Epochs 1–5 trained; the last checkpoint is after epoch 4. ffmpeg has since been built (`build_ffmpeg.sh`) and G's epoch-5 videos were written with it.
-- A and G slowed down from epoch 2–3 (A to 2–5 s per micro-batch), most likely from /scratch load. A will stop at its 5 h limit during epoch 4; G may just miss the end of epoch 6.
+How the runs went:
+- First jobs (2026-12-06 16:17): 19586461 (A), 19586462 (D), 19586463 (G).
+  - D crashed at its epoch-5 rollout validation because Ulysses had no ffmpeg; fixed by building it (`build_ffmpeg.sh`).
+  - A and G hit their 5 h limit (slow /scratch from epoch 2–3).
+- Resumed with the per-step LR fix (commit 637fdb0): 19588574 (D, from epoch 4), 19588660 (A, from epoch 3), 19588661 (G, from epoch 5). Each logged the expected scheduler position (2000, 1500 and 2500 optimiser steps).
+- The resume is exact: D's replayed epoch 5 gave training loss 23.3228, identical to the crashed run's epoch 5.
 - No NaN or Inf in any run (`debug_mode` on).
+- GPU time: first jobs 2:51 + 5:02 + 5:02, resumes 1:27 + 3:04 + 0:42, so about 18.1 GPU-hours on P100.
 
-Sources: `logs/train_*_1958646{1,2,3}.out` (training loss = mean over the epoch's micro-batches); `viz/loss_dicts/valid_loss_dict_epoch*_rank0.pkl` and `rollout_valid_loss_dict_epoch5_rank0.pkl` under each run folder (VRMSE, mean over samples); persistence from `diagnostics/persistence_floor.py`, output `diagnostics/results/planetswe_persistence.json`.
+Sources:
+- `logs/train_*_{19586461,19586462,19586463,19588574,19588660,19588661}.out`: training loss is the mean over the epoch's micro-batches;
+- `valid_loss_dict_epoch*_rank0.pkl` and `rollout_valid_loss_dict_epoch*_rank0.pkl` under each run's `viz/loss_dicts/`: VRMSE, mean (and median, std) over samples;
+- persistence: `diagnostics/persistence_floor.py`, output `diagnostics/results/planetswe_persistence.json`.
+- Test-split scores were also written at epoch 6; they are kept aside for the final report and not used here.
 
-Training loss:
+### 3.1 Training loss
 
 | Epoch | A | D | G |
 | --- | --- | --- | --- |
 | 1 | 33.06 | 52.64 | 51.84 |
 | 2 | 15.86 | 28.94 | 27.50 |
-| 3 | | 25.22 | 23.84 |
-| 4 | | 24.21 | 22.93 |
-| 5 | | 23.32 | 22.13 |
+| 3 | 13.93 | 25.22 | 23.84 |
+| 4 | 13.32 | 24.21 | 22.93 |
+| 5 | 12.71 | 23.32 | 22.13 |
+| 6 | 12.38 | 22.73 | 21.58 |
 
-Short validation, one-step VRMSE (40 random stride-1 windows from the 12 validation files):
+### 3.2 One-step validation VRMSE
 
-| | full | height | velocity $\theta$ | velocity $\phi$ |
-| --- | --- | --- | --- | --- |
-| persistence | 0.0283 | 0.0148 | 0.0490 | 0.0210 |
-| A, epoch 2 | 0.0061 | 0.0036 | 0.0096 | 0.0051 |
-| D, epoch 2 | 0.0111 | 0.0060 | 0.0179 | 0.0093 |
-| D, epoch 4 | 0.0101 | 0.0056 | 0.0163 | 0.0084 |
-| G, epoch 2 | 0.0105 | 0.0057 | 0.0170 | 0.0088 |
-| G, epoch 4 | 0.0095 | 0.0052 | 0.0154 | 0.0080 |
+40 random stride-1 windows from the 12 validation files.
 
-- Persistence copies the last input frame. It is computed on 40 random windows with seed 0 (0.0283) and on 400 with seed 1 (0.0272), not on Walrus's exact 40 windows; the two agree to 4%, so the floor is about 0.027–0.028.
-- Velocity components: the persistence script labels them 0 and 1; they are matched to $\theta$ and $\phi$ here by size (component 0 has the larger error in every model and in persistence).
-- Ratio to persistence (full): A 0.22 at epoch 2; D 0.36, G 0.34 at epoch 4.
-
-Margin rule (PLAN.md §8.4): it was meant to be fixed before looking at results and was not; it is set here after seeing them. A variant "trains" if its one-step full VRMSE is at most half of persistence's (ratio $\le 0.5$). All three pass by a wide margin, so the conclusion does not depend on where the line is drawn between about 0.4 and 1.
-
-Reading so far:
-- D trains: without norms or residuals it learns a one-step map about 2.8 times better than persistence, stably.
-- G is ahead of D at every epoch, by about 5% in VRMSE (0.0095 against 0.0101 at epoch 4) and 5% in training loss. G has twice D's processor parameters (EXPLAINED.md §1.4), so this is not yet evidence against the symmetry, but there is no evidence for it either.
-- A is far ahead: after 2 epochs it is 40% below D and G after 4.
-
-G's epoch-5 rollout (60 steps from $t = 6$, one per validation file), full VRMSE by step bin against persistence:
-
-| Steps | 1 | 2 | 3–8 | 9–22 | 23–60 | all |
+| | Epoch | full | height | velocity $\theta$ | velocity $\phi$ | full / persistence |
 | --- | --- | --- | --- | --- | --- | --- |
-| persistence | 0.028 | 0.055 | 0.145 | 0.355 | 0.620 | 0.491 |
-| G, epoch 5 | 0.010 | 0.018 | 0.048 | 0.138 | 0.435 | 0.326 |
+| persistence | | 0.0283 | 0.0148 | 0.0490 | 0.0210 | 1 |
+| A | 2 | 0.0061 | 0.0036 | 0.0096 | 0.0051 | 0.22 |
+| A | 4 | 0.0056 | 0.0032 | 0.0090 | 0.0047 | 0.20 |
+| A | 6 | 0.0052 | 0.0030 | 0.0084 | 0.0044 | 0.18 |
+| D | 2 | 0.0111 | 0.0060 | 0.0179 | 0.0093 | 0.39 |
+| D | 4 | 0.0101 | 0.0056 | 0.0163 | 0.0084 | 0.36 |
+| D | 6 | 0.0097 | 0.0053 | 0.0157 | 0.0081 | 0.34 |
+| G | 2 | 0.0105 | 0.0057 | 0.0170 | 0.0088 | 0.37 |
+| G | 4 | 0.0095 | 0.0052 | 0.0154 | 0.0080 | 0.34 |
+| G | 6 | 0.0092 | 0.0050 | 0.0149 | 0.0077 | 0.33 |
 
-- G stays below persistence for all 60 steps, but the ratio grows from 0.36 at step 1 to 0.70 over steps 23–60. D has no rollout numbers (the crash); A's come only if it reaches epoch 5.
+- Persistence copies the last input frame. It is computed on 40 random windows with seed 0 (0.0283) and on 400 with seed 1 (0.0272), not on Walrus's exact 40 windows; the two agree to 4%.
+- Velocity components: the persistence script labels them 0 and 1; they are matched to $\theta$ and $\phi$ by size (component 0 has the larger error in every model and in persistence).
+- Ratio column: e.g. D at epoch 6, $0.0097 / 0.0283 = 0.34$.
+
+Margin rule (PLAN.md §8.4): meant to be fixed before looking at results, but set after seeing the interim numbers. A variant "trains" if its one-step full VRMSE is at most half of persistence's. All three pass with ratios 0.18–0.34, so the conclusion does not depend on where the line sits between about 0.4 and 1.
+
+### 3.3 Reading
+
+- D trains. Without norms, residuals or layer-scale it learns a one-step map about 3 times better than persistence, stably, and keeps improving to the last epoch.
+- G is ahead of D throughout, by a steady 5–6% in both training loss and one-step VRMSE (epoch 6: $0.0092$ against $0.0097$). G has twice D's processor parameters (EXPLAINED.md §1.4). So there is no evidence here that the symmetry helps training at this depth, and no clear evidence that it hurts.
+- A is far ahead at one step: $0.0052$, 46% below D.
 
 ---
 
-## 4. Q3: rollouts
+## 4. Q3: rollouts (exploratory)
 
-Not started.
+Walrus's rollout validation at epochs 5 and 6: 60 steps from $t = 6$, one trajectory per validation file (12), stride 1. Full-field VRMSE by step bin, mean over the 12 trajectories (std over trajectories in brackets):
+
+| | Epoch | step 1 | step 2 | steps 3–8 | steps 9–22 | steps 23–60 | all 60 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| persistence | | 0.028 | 0.055 | 0.145 | 0.355 | 0.620 | 0.491 |
+| A | 5 | 0.006 | 0.011 | 0.032 | 0.109 | 0.430 (0.095) | 0.316 (0.066) |
+| A | 6 | 0.006 | 0.011 | 0.030 | 0.106 | 0.453 (0.100) | 0.330 (0.069) |
+| D | 5 | 0.010 | 0.019 | 0.052 | 0.153 | 0.473 (0.080) | 0.354 (0.060) |
+| D | 6 | 0.010 | 0.019 | 0.050 | 0.146 | 0.460 (0.084) | 0.344 (0.063) |
+| G | 5 | 0.010 | 0.018 | 0.048 | 0.138 | 0.435 (0.078) | 0.326 (0.059) |
+| G | 6 | 0.010 | 0.018 | 0.046 | 0.132 | 0.420 (0.080) | 0.314 (0.060) |
+
+By field, all 60 steps, epoch 6:
+
+| | height | velocity $\theta$ | velocity $\phi$ |
+| --- | --- | --- | --- |
+| A | 0.178 | 0.475 | 0.337 |
+| D | 0.181 | 0.567 | 0.283 |
+| G | 0.163 | 0.513 | 0.266 |
+
+Observations:
+- All three stay below persistence over all 60 steps.
+- A's one-step lead disappears with horizon. A's error is about half of D's and G's up to step 8, similar to them by steps 9–22, and over steps 23–60 it is between G and D (A 0.453, D 0.460, G 0.420). A also got worse there from epoch 5 to 6 (0.430 to 0.453), while D and G improved.
+- G has the lowest long-horizon error of the three at epoch 6; D is the highest, mainly through velocity $\theta$.
+- Caveats:
+  - Only 12 trajectories from 4 validation initial conditions, so the samples are correlated; the spread between trajectories (std 0.08–0.10 over steps 23–60) is about twice the gaps between the models, and the standard error of a mean is about $0.08/\sqrt{12} \approx 0.02$–$0.03$. The ranking at long horizon is not established; a paired per-trajectory comparison and longer rollouts are needed.
+  - Not yet done: longer rollouts, the unstable count, spectra, phase and amplitude errors, and the order parameter during rollouts (PLAN.md §8.5).

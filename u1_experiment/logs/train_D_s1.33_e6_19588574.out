@@ -1,0 +1,1687 @@
+cn11-04
+name, memory.total [MiB]
+Tesla P100-PCIE-16GB, 16384 MiB
+Tesla P100-PCIE-16GB, 16384 MiB
+variant D, sigma_w 1.33, epochs 6
+variant overrides: model/processor/space_mixing=u1_full_attention model/processor/time_mixing=u1_axial_time_attention model.processor.space_mixing.weights=u1 model.processor.space_mixing.block_input=radial_tanh model.processor.space_mixing.ff_activation=radial_tanh model.processor.space_mixing.qk_norm=head_rms model.processor.space_mixing.use_residual=False model.processor.space_mixing.use_layer_scale=False model.processor.space_mixing.init_sigma_w=1.33 model.processor.time_mixing.weights=u1 model.processor.time_mixing.block_input=radial_tanh model.processor.time_mixing.qk_norm=head_rms model.processor.time_mixing.use_residual=False model.processor.time_mixing.use_layer_scale=False model.processor.time_mixing.init_sigma_w=1.33 
+[2026-12-06 22:16:38,024][walrus.utils.experiment_utils][INFO] - No override experiment folder detected. Using default experiment folder /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0
+[2026-12-06 22:16:38,081][walrus.utils.experiment_utils][INFO] - Combining current field_index_map_override with previous config.
+[2026-12-06 22:16:38,086][walrus][INFO] - Run experiment u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+[2026-12-06 22:16:38,103][walrus][INFO] - Configuration:
+data_workers: 8
+name: u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+finetune: false
+automatic_setup: true
+seed: 0
+trainer:
+  _target_: walrus.trainer.Trainer
+  max_epoch: 6
+  val_frequency: 2
+  rollout_val_frequency: 5
+  short_validation_length: 20
+  max_rollout_steps: 60
+  num_time_intervals: 5
+  enable_amp: false
+  loss_fn:
+    _target_: the_well.benchmark.metrics.MAE
+  formatter:
+    _target_: hydra.utils.get_class
+    path: walrus.data.well_to_multi_transformer.ChannelsFirstWithTimeFormatter
+  revin:
+    _target_: walrus.trainer.normalization_strat.SamplewiseRevNormalization
+    _partial_: true
+  prediction_type: delta
+  grad_acc_steps: 4
+  image_validation: true
+  video_validation: true
+  gradient_log_level: 0
+  clip_gradient: 10
+  log_interval: 10
+  loss_multiplier: 100.0
+  lr_scheduler_per_step: true
+  validation_suite:
+  - _target_: the_well.benchmark.metrics.NRMSE
+  - _target_: the_well.benchmark.metrics.VRMSE
+  - _target_: the_well.benchmark.metrics.binned_spectral_mse
+  - _target_: the_well.benchmark.metrics.PearsonR
+  batch_aggregation_fns:
+  - torch.mean
+  - torch.median
+  - torch.std
+  debug_mode: true
+optimizer:
+  _target_: torch.optim.AdamW
+  weight_decay: 0.0001
+  eps: 1.0e-10
+  lr: 0.0002
+lr_scheduler:
+  _target_: walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+  warmup_epochs: 1
+  cooldown_epochs: 1
+  warmup_lr_factor: 0.1
+  cooldown_lr_factor: 0.001
+model:
+  encoder:
+    _partial_: true
+    _target_: walrus.models.encoders.vstride_encoder.SpaceBagAdaptiveDVstrideEncoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    kernel_scales_seq:
+    - - 2
+      - 2
+    - - 4
+      - 2
+    - - 4
+      - 4
+    - - 8
+      - 4
+    variable_downsample: true
+    variable_deterministic_ds: true
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  decoder:
+    _partial_: true
+    _target_: walrus.models.decoders.vstride_decoder.AdaptiveDVstrideDecoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  processor:
+    space_mixing:
+      _partial_: true
+      _target_: walrus.models.u1.space_block.U1FullAttention
+      num_heads: 16
+      mlp_dim: 768
+      weights: u1
+      block_input: radial_tanh
+      ff_activation: radial_tanh
+      qk_norm: head_rms
+      use_residual: false
+      use_layer_scale: false
+      init_sigma_w: 1.33
+    time_mixing:
+      _partial_: true
+      _target_: walrus.models.u1.time_block.U1AxialTimeAttention
+      num_heads: 16
+      bias_type: rel
+      weights: u1
+      block_input: radial_tanh
+      qk_norm: head_rms
+      use_residual: false
+      use_layer_scale: false
+      init_sigma_w: 1.33
+    channel_mixing:
+      _partial_: true
+      _target_: torch.nn.Identity
+    _partial_: true
+    _target_: walrus.models.spatiotemporal_blocks.space_time_split.SpaceTimeSplitBlock
+  norm_layer:
+    _partial_: true
+    _target_: walrus.models.shared_utils.normalization.RMSGroupNorm
+  _target_: walrus.models.IsotropicModel
+  hidden_dim: 512
+  projection_dim: 48
+  intermediate_dim: 352
+  processor_blocks: 6
+  drop_path: 0.0
+  groups: 16
+  max_d: 3
+  causal_in_time: true
+  include_d:
+  - 2
+  - 3
+  override_dimensionality: 3
+  jitter_patches: true
+  gradient_checkpointing_freq: 0
+  use_periodic_fixed_jitter: true
+  input_field_drop: 0.0
+data:
+  field_index_map_override:
+    closed_boundary: 0
+    open_boundary: 1
+    bias_correction: 2
+    pressure: 3
+    velocity_x: 4
+    velocity_y: 5
+    velocity_z: 6
+    zeros_like_density: 7
+    speed_of_sound: 8
+    concentration: 9
+    D_xx: 10
+    D_xy: 11
+    D_xz: 12
+    D_yx: 13
+    D_yy: 14
+    D_yz: 15
+    D_zx: 16
+    D_zy: 17
+    D_zz: 18
+    E_xx: 19
+    E_xy: 20
+    E_xz: 21
+    E_yx: 22
+    E_yy: 23
+    E_yz: 24
+    E_zx: 25
+    E_zy: 26
+    E_zz: 27
+    density: 28
+    energy: 29
+    velocity_r: 30
+    velocity_theta: 31
+    velocity_phi: 32
+    momentum_x: 33
+    momentum_y: 34
+    momentum_z: 35
+    pressure_re: 36
+    pressure_im: 37
+    mask: 38
+    magnetic_field_x: 39
+    magnetic_field_y: 40
+    magnetic_field_z: 41
+    A: 42
+    B: 43
+    height: 44
+    internal_energy: 45
+    temperature: 46
+    electron_fraction: 47
+    entropy: 48
+    magnetic_field_log_r: 49
+    magnetic_field_theta: 50
+    magnetic_field_phi: 51
+    velocity_log_r: 52
+    buoyancy: 53
+    tracer: 54
+    log10_density: 55
+    log10_temperature: 56
+    c_zz: 57
+    C_xx: 58
+    C_xy: 59
+    C_xz: 60
+    C_yx: 61
+    C_yy: 62
+    C_yz: 63
+    C_zx: 64
+    C_zy: 65
+    C_zz: 66
+  well_base_path: /scratch/sshamsi/the_well/datasets/
+  wandb_data_name: planetswe
+  module_parameters:
+    _target_: walrus.data.MixedWellDataModule
+    batch_size: 2
+    n_steps_input: 6
+    n_steps_output: 1
+    min_dt_stride: 1
+    max_dt_stride: 5
+    max_samples: 2000
+    well_dataset_info:
+      planetswe:
+        include_filters: []
+        exclude_filters: []
+auto_resume: true
+folder_override: ''
+checkpoint_override: ''
+config_override: ''
+validation_mode: false
+frozen_components:
+- model
+distribution:
+  distribution_type: local
+  local_size: null
+logger:
+  wandb: true
+  wandb_project_name: u1-symmetry-experiment
+checkpoint:
+  _target_: walrus.trainer.checkpoints.CheckPointer
+  save_dir: /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+  load_checkpoint_path: null
+  coalesced_checkpoint_path: null
+  save_best: true
+  checkpoint_frequency: 2
+  align_fields: true
+  load_chkpt_after_finetuning_expansion: false
+finetuning_mods: {}
+experiment_dir: /scratch/sshamsi/u1_logs
+
+wandb: WARNING `resume` will be ignored since W&B syncing is set to `offline`. Starting a new run with run id fn44jcur.
+wandb: Tracking run with wandb version 0.28.0
+wandb: W&B syncing is set to `offline` in this directory. Run `wandb online` or set WANDB_MODE=online to enable cloud syncing.
+wandb: Run data is saved locally in /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261206_221639-fn44jcur
+wandb: View this run in the terminal with `wandb leet`
+[2026-12-06 22:16:45,945][walrus][INFO] - Instantiate datamodule planetswe
+[2026-12-06 22:17:05,088][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_maze dataset
+[2026-12-06 22:17:05,091][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_inclusions dataset
+[2026-12-06 22:17:05,094][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_discontinuous dataset
+[2026-12-06 22:17:05,097][walrus.data.multidataset][WARNING] - Failed to load active_matter dataset
+[2026-12-06 22:17:05,099][walrus.data.multidataset][WARNING] - Failed to load convective_envelope_rsg dataset
+[2026-12-06 22:17:05,102][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_openBC dataset
+[2026-12-06 22:17:05,104][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_periodicBC dataset
+[2026-12-06 22:17:05,106][walrus.data.multidataset][WARNING] - Failed to load helmholtz_staircase dataset
+[2026-12-06 22:17:05,109][walrus.data.multidataset][WARNING] - Failed to load MHD_64 dataset
+[2026-12-06 22:17:05,111][walrus.data.multidataset][WARNING] - Failed to load MHD_256 dataset
+[2026-12-06 22:17:05,113][walrus.data.multidataset][WARNING] - Failed to load gray_scott_reaction_diffusion dataset
+[2026-12-06 22:17:05,965][walrus.data.multidataset][WARNING] - Failed to load post_neutron_star_merger dataset
+[2026-12-06 22:17:05,967][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard dataset
+[2026-12-06 22:17:05,968][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard_uniform dataset
+[2026-12-06 22:17:05,970][walrus.data.multidataset][WARNING] - Failed to load rayleigh_taylor_instability dataset
+[2026-12-06 22:17:05,971][walrus.data.multidataset][WARNING] - Failed to load shear_flow dataset
+[2026-12-06 22:17:05,973][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_64 dataset
+[2026-12-06 22:17:05,974][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_128 dataset
+[2026-12-06 22:17:05,976][walrus.data.multidataset][WARNING] - Failed to load turbulence_gravity_cooling dataset
+[2026-12-06 22:17:07,563][walrus.data.multidataset][WARNING] - Failed to load turbulent_radiative_layer_3D dataset
+[2026-12-06 22:17:07,566][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability dataset
+[2026-12-06 22:17:07,569][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability_v2 dataset
+[2026-12-06 22:17:12,283][walrus][INFO] - Instantiate model walrus.models.IsotropicModel
+===========================================================================
+Layer (type:depth-idx)                             Param #
+===========================================================================
+IsotropicModel                                     1
+├─FixedPatchJittererBoundaryPad: 1-1               --
+├─ModuleDict: 1-2                                  --
+│    └─SpaceBagAdaptiveDVstrideEncoder: 2-1        --
+│    │    └─Conv3d: 3-1                            12,075,008
+│    │    └─RMSGroupNorm: 3-2                      352
+│    │    └─SiLU: 3-3                              --
+│    │    └─Conv3d: 3-4                            11,534,336
+│    │    └─RMSGroupNorm: 3-5                      512
+├─ModuleList: 1-3                                  --
+│    └─SpaceTimeSplitBlock: 2-2                    --
+│    │    └─U1FullAttention: 3-6                   --
+│    │    │    └─RadialTanh: 4-1                   --
+│    │    │    └─U1Linear: 4-2                     589,824
+│    │    │    └─RadialTanh: 4-3                   --
+│    │    │    └─U1Linear: 4-4                     196,608
+│    │    │    └─U1Linear: 4-5                     131,072
+│    │    │    └─HeadRMSNorm: 4-6                  16
+│    │    │    └─HeadRMSNorm: 4-7                  16
+│    │    │    └─RotaryEmbedding: 4-8              --
+│    │    │    └─Identity: 4-9                     --
+│    │    └─U1AxialTimeAttention: 3-7              --
+│    │    │    └─RadialTanh: 4-10                  --
+│    │    │    └─U1Linear: 4-11                    393,216
+│    │    │    └─U1Linear: 4-12                    131,072
+│    │    │    └─HeadRMSNorm: 4-13                 16
+│    │    │    └─HeadRMSNorm: 4-14                 16
+│    │    │    └─RelativePositionBias: 4-15        --
+│    │    │    │    └─Embedding: 5-1               512
+│    │    │    └─Identity: 4-16                    --
+│    │    └─Identity: 3-8                          --
+│    └─SpaceTimeSplitBlock: 2-3                    --
+│    │    └─U1FullAttention: 3-9                   --
+│    │    │    └─RadialTanh: 4-17                  --
+│    │    │    └─U1Linear: 4-18                    589,824
+│    │    │    └─RadialTanh: 4-19                  --
+│    │    │    └─U1Linear: 4-20                    196,608
+│    │    │    └─U1Linear: 4-21                    131,072
+│    │    │    └─HeadRMSNorm: 4-22                 16
+│    │    │    └─HeadRMSNorm: 4-23                 16
+│    │    │    └─RotaryEmbedding: 4-24             --
+│    │    │    └─Identity: 4-25                    --
+│    │    └─U1AxialTimeAttention: 3-10             --
+│    │    │    └─RadialTanh: 4-26                  --
+│    │    │    └─U1Linear: 4-27                    393,216
+│    │    │    └─U1Linear: 4-28                    131,072
+│    │    │    └─HeadRMSNorm: 4-29                 16
+│    │    │    └─HeadRMSNorm: 4-30                 16
+│    │    │    └─RelativePositionBias: 4-31        --
+│    │    │    │    └─Embedding: 5-2               512
+│    │    │    └─Identity: 4-32                    --
+│    │    └─Identity: 3-11                         --
+│    └─SpaceTimeSplitBlock: 2-4                    --
+│    │    └─U1FullAttention: 3-12                  --
+│    │    │    └─RadialTanh: 4-33                  --
+│    │    │    └─U1Linear: 4-34                    589,824
+│    │    │    └─RadialTanh: 4-35                  --
+│    │    │    └─U1Linear: 4-36                    196,608
+│    │    │    └─U1Linear: 4-37                    131,072
+│    │    │    └─HeadRMSNorm: 4-38                 16
+│    │    │    └─HeadRMSNorm: 4-39                 16
+│    │    │    └─RotaryEmbedding: 4-40             --
+│    │    │    └─Identity: 4-41                    --
+│    │    └─U1AxialTimeAttention: 3-13             --
+│    │    │    └─RadialTanh: 4-42                  --
+│    │    │    └─U1Linear: 4-43                    393,216
+│    │    │    └─U1Linear: 4-44                    131,072
+│    │    │    └─HeadRMSNorm: 4-45                 16
+│    │    │    └─HeadRMSNorm: 4-46                 16
+│    │    │    └─RelativePositionBias: 4-47        --
+│    │    │    │    └─Embedding: 5-3               512
+│    │    │    └─Identity: 4-48                    --
+│    │    └─Identity: 3-14                         --
+│    └─SpaceTimeSplitBlock: 2-5                    --
+│    │    └─U1FullAttention: 3-15                  --
+│    │    │    └─RadialTanh: 4-49                  --
+│    │    │    └─U1Linear: 4-50                    589,824
+│    │    │    └─RadialTanh: 4-51                  --
+│    │    │    └─U1Linear: 4-52                    196,608
+│    │    │    └─U1Linear: 4-53                    131,072
+│    │    │    └─HeadRMSNorm: 4-54                 16
+│    │    │    └─HeadRMSNorm: 4-55                 16
+│    │    │    └─RotaryEmbedding: 4-56             --
+│    │    │    └─Identity: 4-57                    --
+│    │    └─U1AxialTimeAttention: 3-16             --
+│    │    │    └─RadialTanh: 4-58                  --
+│    │    │    └─U1Linear: 4-59                    393,216
+│    │    │    └─U1Linear: 4-60                    131,072
+│    │    │    └─HeadRMSNorm: 4-61                 16
+│    │    │    └─HeadRMSNorm: 4-62                 16
+│    │    │    └─RelativePositionBias: 4-63        --
+│    │    │    │    └─Embedding: 5-4               512
+│    │    │    └─Identity: 4-64                    --
+│    │    └─Identity: 3-17                         --
+│    └─SpaceTimeSplitBlock: 2-6                    --
+│    │    └─U1FullAttention: 3-18                  --
+│    │    │    └─RadialTanh: 4-65                  --
+│    │    │    └─U1Linear: 4-66                    589,824
+│    │    │    └─RadialTanh: 4-67                  --
+│    │    │    └─U1Linear: 4-68                    196,608
+│    │    │    └─U1Linear: 4-69                    131,072
+│    │    │    └─HeadRMSNorm: 4-70                 16
+│    │    │    └─HeadRMSNorm: 4-71                 16
+│    │    │    └─RotaryEmbedding: 4-72             --
+│    │    │    └─Identity: 4-73                    --
+│    │    └─U1AxialTimeAttention: 3-19             --
+│    │    │    └─RadialTanh: 4-74                  --
+│    │    │    └─U1Linear: 4-75                    393,216
+│    │    │    └─U1Linear: 4-76                    131,072
+│    │    │    └─HeadRMSNorm: 4-77                 16
+│    │    │    └─HeadRMSNorm: 4-78                 16
+│    │    │    └─RelativePositionBias: 4-79        --
+│    │    │    │    └─Embedding: 5-5               512
+│    │    │    └─Identity: 4-80                    --
+│    │    └─Identity: 3-20                         --
+│    └─SpaceTimeSplitBlock: 2-7                    --
+│    │    └─U1FullAttention: 3-21                  --
+│    │    │    └─RadialTanh: 4-81                  --
+│    │    │    └─U1Linear: 4-82                    589,824
+│    │    │    └─RadialTanh: 4-83                  --
+│    │    │    └─U1Linear: 4-84                    196,608
+│    │    │    └─U1Linear: 4-85                    131,072
+│    │    │    └─HeadRMSNorm: 4-86                 16
+│    │    │    └─HeadRMSNorm: 4-87                 16
+│    │    │    └─RotaryEmbedding: 4-88             --
+│    │    │    └─Identity: 4-89                    --
+│    │    └─U1AxialTimeAttention: 3-22             --
+│    │    │    └─RadialTanh: 4-90                  --
+│    │    │    └─U1Linear: 4-91                    393,216
+│    │    │    └─U1Linear: 4-92                    131,072
+│    │    │    └─HeadRMSNorm: 4-93                 16
+│    │    │    └─HeadRMSNorm: 4-94                 16
+│    │    │    └─RelativePositionBias: 4-95        --
+│    │    │    │    └─Embedding: 5-6               512
+│    │    │    └─Identity: 4-96                    --
+│    │    └─Identity: 3-23                         --
+├─ModuleDict: 1-4                                  --
+│    └─AdaptiveDVstrideDecoder: 2-8                --
+│    │    └─ConvTranspose3d: 3-24                  11,534,336
+│    │    └─RMSGroupNorm: 3-25                     352
+│    │    └─SiLU: 3-26                             --
+│    │    └─ConvTranspose3d: 3-27                  12,075,075
+===========================================================================
+Total params: 55,874,180
+Trainable params: 55,874,180
+Non-trainable params: 0
+===========================================================================
+[2026-12-06 22:17:55,007][walrus][INFO] - Assigning distribution strategy: local
+[2026-12-06 22:17:57,505][walrus][INFO] - Instantiate optimizer torch.optim.AdamW
+[2026-12-06 22:17:57,530][walrus][INFO] - Instantiate checkpointer walrus.trainer.checkpoints.CheckPointer
+[2026-12-06 22:17:57,536][walrus.trainer.checkpoints][INFO] - Source checkpoint path set to: /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_4
+[2026-12-06 22:17:57,537][walrus.trainer.checkpoints][INFO] - Checkpointing to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+[2026-12-06 22:17:57,538][walrus][INFO] - Resume from checkpoint /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_4
+/home/sshamsi/Walrus_Side/walrus_u1/walrus/trainer/checkpoints.py:206: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  state_dict = torch.load(
+[2026-12-06 22:18:01,322][walrus][INFO] - Resume from epoch 4 with validation loss 0.44124507904052734
+[2026-12-06 22:18:01,323][walrus][INFO] - Instantiate learning rate scheduler walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+[2026-12-06 22:18:01,324][walrus][WARNING] - Checkpoint has no saved LR scheduler step count; assuming 2000 optimizer steps (4 epochs x 500 steps per epoch). This is wrong if epochs had fewer steps, e.g. when a small dataset ran out before max_samples.
+[2026-12-06 22:18:01,350][walrus][INFO] - Final configuration:
+data_workers: 8
+name: u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+finetune: false
+automatic_setup: true
+seed: 0
+trainer:
+  _target_: walrus.trainer.Trainer
+  max_epoch: 6
+  val_frequency: 2
+  rollout_val_frequency: 5
+  short_validation_length: 20
+  max_rollout_steps: 60
+  num_time_intervals: 5
+  enable_amp: false
+  loss_fn:
+    _target_: the_well.benchmark.metrics.MAE
+  formatter:
+    _target_: hydra.utils.get_class
+    path: walrus.data.well_to_multi_transformer.ChannelsFirstWithTimeFormatter
+  revin:
+    _target_: walrus.trainer.normalization_strat.SamplewiseRevNormalization
+    _partial_: true
+  prediction_type: delta
+  grad_acc_steps: 4
+  image_validation: true
+  video_validation: true
+  gradient_log_level: 0
+  clip_gradient: 10
+  log_interval: 10
+  loss_multiplier: 100.0
+  lr_scheduler_per_step: true
+  validation_suite:
+  - _target_: the_well.benchmark.metrics.NRMSE
+  - _target_: the_well.benchmark.metrics.VRMSE
+  - _target_: the_well.benchmark.metrics.binned_spectral_mse
+  - _target_: the_well.benchmark.metrics.PearsonR
+  batch_aggregation_fns:
+  - torch.mean
+  - torch.median
+  - torch.std
+  debug_mode: true
+optimizer:
+  _target_: torch.optim.AdamW
+  weight_decay: 0.0001
+  eps: 1.0e-10
+  lr: 0.0002
+lr_scheduler:
+  _target_: walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+  warmup_epochs: 1
+  cooldown_epochs: 1
+  warmup_lr_factor: 0.1
+  cooldown_lr_factor: 0.001
+model:
+  encoder:
+    _partial_: true
+    _target_: walrus.models.encoders.vstride_encoder.SpaceBagAdaptiveDVstrideEncoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    kernel_scales_seq:
+    - - 2
+      - 2
+    - - 4
+      - 2
+    - - 4
+      - 4
+    - - 8
+      - 4
+    variable_downsample: true
+    variable_deterministic_ds: true
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  decoder:
+    _partial_: true
+    _target_: walrus.models.decoders.vstride_decoder.AdaptiveDVstrideDecoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  processor:
+    space_mixing:
+      _partial_: true
+      _target_: walrus.models.u1.space_block.U1FullAttention
+      num_heads: 16
+      mlp_dim: 768
+      weights: u1
+      block_input: radial_tanh
+      ff_activation: radial_tanh
+      qk_norm: head_rms
+      use_residual: false
+      use_layer_scale: false
+      init_sigma_w: 1.33
+    time_mixing:
+      _partial_: true
+      _target_: walrus.models.u1.time_block.U1AxialTimeAttention
+      num_heads: 16
+      bias_type: rel
+      weights: u1
+      block_input: radial_tanh
+      qk_norm: head_rms
+      use_residual: false
+      use_layer_scale: false
+      init_sigma_w: 1.33
+    channel_mixing:
+      _partial_: true
+      _target_: torch.nn.Identity
+    _partial_: true
+    _target_: walrus.models.spatiotemporal_blocks.space_time_split.SpaceTimeSplitBlock
+  norm_layer:
+    _partial_: true
+    _target_: walrus.models.shared_utils.normalization.RMSGroupNorm
+  _target_: walrus.models.IsotropicModel
+  hidden_dim: 512
+  projection_dim: 48
+  intermediate_dim: 352
+  processor_blocks: 6
+  drop_path: 0.0
+  groups: 16
+  max_d: 3
+  causal_in_time: true
+  include_d:
+  - 2
+  - 3
+  override_dimensionality: 3
+  jitter_patches: true
+  gradient_checkpointing_freq: 0
+  use_periodic_fixed_jitter: true
+  input_field_drop: 0.0
+data:
+  field_index_map_override:
+    closed_boundary: 0
+    open_boundary: 1
+    bias_correction: 2
+    pressure: 3
+    velocity_x: 4
+    velocity_y: 5
+    velocity_z: 6
+    zeros_like_density: 7
+    speed_of_sound: 8
+    concentration: 9
+    D_xx: 10
+    D_xy: 11
+    D_xz: 12
+    D_yx: 13
+    D_yy: 14
+    D_yz: 15
+    D_zx: 16
+    D_zy: 17
+    D_zz: 18
+    E_xx: 19
+    E_xy: 20
+    E_xz: 21
+    E_yx: 22
+    E_yy: 23
+    E_yz: 24
+    E_zx: 25
+    E_zy: 26
+    E_zz: 27
+    density: 28
+    energy: 29
+    velocity_r: 30
+    velocity_theta: 31
+    velocity_phi: 32
+    momentum_x: 33
+    momentum_y: 34
+    momentum_z: 35
+    pressure_re: 36
+    pressure_im: 37
+    mask: 38
+    magnetic_field_x: 39
+    magnetic_field_y: 40
+    magnetic_field_z: 41
+    A: 42
+    B: 43
+    height: 44
+    internal_energy: 45
+    temperature: 46
+    electron_fraction: 47
+    entropy: 48
+    magnetic_field_log_r: 49
+    magnetic_field_theta: 50
+    magnetic_field_phi: 51
+    velocity_log_r: 52
+    buoyancy: 53
+    tracer: 54
+    log10_density: 55
+    log10_temperature: 56
+    c_zz: 57
+    C_xx: 58
+    C_xy: 59
+    C_xz: 60
+    C_yx: 61
+    C_yy: 62
+    C_yz: 63
+    C_zx: 64
+    C_zy: 65
+    C_zz: 66
+  well_base_path: /scratch/sshamsi/the_well/datasets/
+  wandb_data_name: planetswe
+  module_parameters:
+    _target_: walrus.data.MixedWellDataModule
+    batch_size: 2
+    n_steps_input: 6
+    n_steps_output: 1
+    min_dt_stride: 1
+    max_dt_stride: 5
+    max_samples: 2000
+    well_dataset_info:
+      planetswe:
+        include_filters: []
+        exclude_filters: []
+auto_resume: true
+folder_override: ''
+checkpoint_override: ''
+config_override: ''
+validation_mode: false
+frozen_components:
+- model
+distribution:
+  distribution_type: local
+  local_size: null
+logger:
+  wandb: true
+  wandb_project_name: u1-symmetry-experiment
+checkpoint:
+  _target_: walrus.trainer.checkpoints.CheckPointer
+  save_dir: /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+  load_checkpoint_path: null
+  coalesced_checkpoint_path: null
+  save_best: true
+  checkpoint_frequency: 2
+  align_fields: true
+  load_chkpt_after_finetuning_expansion: false
+finetuning_mods: {}
+experiment_dir: /scratch/sshamsi/u1_logs
+
+[2026-12-06 22:18:01,351][walrus][INFO] - Instantiate trainer walrus.trainer.Trainer
+[2026-12-06 22:18:03,310][walrus.trainer.training][INFO] - Epoch 5/6: starting training
+[2026-12-06 22:18:28,833][walrus.trainer.training][INFO] - Epoch    5, Batch 1/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9541, mem  6.78 GB, total_time 2.517s, data 4.4774s, fwd 19.738s, bw 0.939s, opt 0.000s
+[2026-12-06 22:18:37,824][walrus.trainer.training][INFO] - Epoch    5, Batch 11/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5514, mem  6.95 GB, total_time 0.898s, data 0.0006s, fwd 0.416s, bw 0.463s, opt 0.000s
+[2026-12-06 22:18:46,666][walrus.trainer.training][INFO] - Epoch    5, Batch 21/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4469, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.427s, bw 0.404s, opt 0.000s
+[2026-12-06 22:18:55,485][walrus.trainer.training][INFO] - Epoch    5, Batch 31/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3233, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.417s, bw 0.462s, opt 0.000s
+[2026-12-06 22:19:04,321][walrus.trainer.training][INFO] - Epoch    5, Batch 41/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7712, mem  6.78 GB, total_time 0.878s, data 0.0006s, fwd 0.410s, bw 0.417s, opt 0.000s
+[2026-12-06 22:19:13,152][walrus.trainer.training][INFO] - Epoch    5, Batch 51/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9661, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 22:19:21,977][walrus.trainer.training][INFO] - Epoch    5, Batch 61/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8651, mem  6.78 GB, total_time 0.877s, data 0.0004s, fwd 0.407s, bw 0.420s, opt 0.000s
+[2026-12-06 22:19:30,789][walrus.trainer.training][INFO] - Epoch    5, Batch 71/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4584, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 22:19:39,617][walrus.trainer.training][INFO] - Epoch    5, Batch 81/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8504, mem  6.78 GB, total_time 0.877s, data 0.0004s, fwd 0.426s, bw 0.406s, opt 0.000s
+[2026-12-06 22:19:48,437][walrus.trainer.training][INFO] - Epoch    5, Batch 91/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6481, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.409s, bw 0.471s, opt 0.000s
+[2026-12-06 22:19:57,270][walrus.trainer.training][INFO] - Epoch    5, Batch 101/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7213, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.415s, bw 0.418s, opt 0.000s
+[2026-12-06 22:20:06,095][walrus.trainer.training][INFO] - Epoch    5, Batch 111/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4728, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 22:20:14,925][walrus.trainer.training][INFO] - Epoch    5, Batch 121/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0602, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:20:27,223][walrus.trainer.training][INFO] - Epoch    5, Batch 131/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4313, mem  6.95 GB, total_time 1.234s, data 0.0009s, fwd 0.421s, bw 0.460s, opt 0.000s
+[2026-12-06 22:20:36,799][walrus.trainer.training][INFO] - Epoch    5, Batch 141/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2154, mem  6.78 GB, total_time 0.953s, data 0.0005s, fwd 0.430s, bw 0.401s, opt 0.000s
+[2026-12-06 22:20:45,954][walrus.trainer.training][INFO] - Epoch    5, Batch 151/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1492, mem  6.95 GB, total_time 0.937s, data 0.0005s, fwd 0.784s, bw 0.473s, opt 0.000s
+[2026-12-06 22:20:55,112][walrus.trainer.training][INFO] - Epoch    5, Batch 161/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0132, mem  6.78 GB, total_time 0.894s, data 0.0004s, fwd 0.416s, bw 0.417s, opt 0.000s
+[2026-12-06 22:21:03,933][walrus.trainer.training][INFO] - Epoch    5, Batch 171/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6992, mem  6.95 GB, total_time 0.887s, data 0.0006s, fwd 0.407s, bw 0.473s, opt 0.000s
+[2026-12-06 22:21:12,759][walrus.trainer.training][INFO] - Epoch    5, Batch 181/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6837, mem  6.78 GB, total_time 0.877s, data 0.0005s, fwd 0.407s, bw 0.420s, opt 0.000s
+[2026-12-06 22:21:21,585][walrus.trainer.training][INFO] - Epoch    5, Batch 191/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0670, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.402s, bw 0.473s, opt 0.000s
+[2026-12-06 22:21:30,413][walrus.trainer.training][INFO] - Epoch    5, Batch 201/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8737, mem  6.78 GB, total_time 0.877s, data 0.0004s, fwd 0.413s, bw 0.416s, opt 0.000s
+[2026-12-06 22:21:39,752][walrus.trainer.training][INFO] - Epoch    5, Batch 211/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7616, mem  6.95 GB, total_time 0.939s, data 0.0006s, fwd 0.405s, bw 0.472s, opt 0.000s
+[2026-12-06 22:21:48,639][walrus.trainer.training][INFO] - Epoch    5, Batch 221/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1328, mem  6.78 GB, total_time 0.883s, data 0.0004s, fwd 0.408s, bw 0.420s, opt 0.000s
+[2026-12-06 22:21:57,452][walrus.trainer.training][INFO] - Epoch    5, Batch 231/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7624, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.409s, bw 0.470s, opt 0.000s
+[2026-12-06 22:22:06,286][walrus.trainer.training][INFO] - Epoch    5, Batch 241/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6628, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.407s, bw 0.420s, opt 0.000s
+[2026-12-06 22:22:15,111][walrus.trainer.training][INFO] - Epoch    5, Batch 251/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0422, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 22:22:23,951][walrus.trainer.training][INFO] - Epoch    5, Batch 261/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7594, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.423s, bw 0.407s, opt 0.000s
+[2026-12-06 22:22:32,783][walrus.trainer.training][INFO] - Epoch    5, Batch 271/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0867, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.411s, bw 0.470s, opt 0.000s
+[2026-12-06 22:22:44,448][walrus.trainer.training][INFO] - Epoch    5, Batch 281/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0325, mem  6.78 GB, total_time 1.161s, data 0.0008s, fwd 0.424s, bw 0.405s, opt 0.000s
+[2026-12-06 22:22:53,272][walrus.trainer.training][INFO] - Epoch    5, Batch 291/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5651, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.407s, bw 0.472s, opt 0.000s
+[2026-12-06 22:23:02,110][walrus.trainer.training][INFO] - Epoch    5, Batch 301/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3725, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:23:10,916][walrus.trainer.training][INFO] - Epoch    5, Batch 311/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9959, mem  6.95 GB, total_time 0.886s, data 0.0005s, fwd 0.402s, bw 0.474s, opt 0.000s
+[2026-12-06 22:23:19,766][walrus.trainer.training][INFO] - Epoch    5, Batch 321/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5818, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.426s, bw 0.405s, opt 0.000s
+[2026-12-06 22:23:28,602][walrus.trainer.training][INFO] - Epoch    5, Batch 331/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6147, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.451s, bw 0.429s, opt 0.000s
+[2026-12-06 22:23:37,440][walrus.trainer.training][INFO] - Epoch    5, Batch 341/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.1853, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 22:23:46,709][walrus.trainer.training][INFO] - Epoch    5, Batch 351/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6619, mem  6.95 GB, total_time 0.932s, data 0.0009s, fwd 0.409s, bw 0.470s, opt 0.000s
+[2026-12-06 22:23:55,564][walrus.trainer.training][INFO] - Epoch    5, Batch 361/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4389, mem  6.78 GB, total_time 0.880s, data 0.0006s, fwd 0.423s, bw 0.407s, opt 0.000s
+[2026-12-06 22:24:04,390][walrus.trainer.training][INFO] - Epoch    5, Batch 371/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5225, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.402s, bw 0.476s, opt 0.000s
+[2026-12-06 22:24:13,227][walrus.trainer.training][INFO] - Epoch    5, Batch 381/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0922, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 22:24:22,042][walrus.trainer.training][INFO] - Epoch    5, Batch 391/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8500, mem  6.95 GB, total_time 0.887s, data 0.0006s, fwd 0.404s, bw 0.474s, opt 0.000s
+[2026-12-06 22:24:31,111][walrus.trainer.training][INFO] - Epoch    5, Batch 401/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8254, mem  6.78 GB, total_time 0.927s, data 0.0008s, fwd 0.419s, bw 0.661s, opt 0.000s
+[2026-12-06 22:24:40,340][walrus.trainer.training][INFO] - Epoch    5, Batch 411/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3653, mem  6.95 GB, total_time 0.902s, data 0.0008s, fwd 0.403s, bw 0.474s, opt 0.000s
+[2026-12-06 22:24:49,182][walrus.trainer.training][INFO] - Epoch    5, Batch 421/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8609, mem  6.78 GB, total_time 0.879s, data 0.0008s, fwd 0.412s, bw 0.416s, opt 0.000s
+[2026-12-06 22:24:58,004][walrus.trainer.training][INFO] - Epoch    5, Batch 431/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3840, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.407s, bw 0.473s, opt 0.000s
+[2026-12-06 22:25:06,840][walrus.trainer.training][INFO] - Epoch    5, Batch 441/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9106, mem  6.78 GB, total_time 0.878s, data 0.0007s, fwd 0.411s, bw 0.417s, opt 0.000s
+[2026-12-06 22:25:15,669][walrus.trainer.training][INFO] - Epoch    5, Batch 451/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9538, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.408s, bw 0.472s, opt 0.000s
+[2026-12-06 22:25:24,505][walrus.trainer.training][INFO] - Epoch    5, Batch 461/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7527, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.406s, bw 0.420s, opt 0.000s
+[2026-12-06 22:25:34,322][walrus.trainer.training][INFO] - Epoch    5, Batch 471/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5268, mem  6.95 GB, total_time 0.987s, data 0.0005s, fwd 0.405s, bw 0.473s, opt 0.000s
+[2026-12-06 22:25:43,152][walrus.trainer.training][INFO] - Epoch    5, Batch 481/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2403, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.412s, bw 0.419s, opt 0.000s
+[2026-12-06 22:25:51,981][walrus.trainer.training][INFO] - Epoch    5, Batch 491/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0490, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.404s, bw 0.471s, opt 0.000s
+[2026-12-06 22:26:00,808][walrus.trainer.training][INFO] - Epoch    5, Batch 501/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3248, mem  6.78 GB, total_time 0.877s, data 0.0006s, fwd 0.422s, bw 0.405s, opt 0.000s
+[2026-12-06 22:26:09,643][walrus.trainer.training][INFO] - Epoch    5, Batch 511/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6839, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.473s, opt 0.000s
+[2026-12-06 22:26:18,478][walrus.trainer.training][INFO] - Epoch    5, Batch 521/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1335, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.415s, bw 0.415s, opt 0.000s
+[2026-12-06 22:26:27,311][walrus.trainer.training][INFO] - Epoch    5, Batch 531/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6429, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.403s, bw 0.474s, opt 0.000s
+[2026-12-06 22:26:36,150][walrus.trainer.training][INFO] - Epoch    5, Batch 541/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2578, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.425s, bw 0.406s, opt 0.000s
+[2026-12-06 22:26:44,976][walrus.trainer.training][INFO] - Epoch    5, Batch 551/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8313, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.427s, bw 0.454s, opt 0.000s
+[2026-12-06 22:26:53,817][walrus.trainer.training][INFO] - Epoch    5, Batch 561/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0293, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 22:27:02,632][walrus.trainer.training][INFO] - Epoch    5, Batch 571/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6790, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.404s, bw 0.472s, opt 0.000s
+[2026-12-06 22:27:11,458][walrus.trainer.training][INFO] - Epoch    5, Batch 581/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0538, mem  6.78 GB, total_time 0.877s, data 0.0004s, fwd 0.409s, bw 0.418s, opt 0.000s
+[2026-12-06 22:27:20,273][walrus.trainer.training][INFO] - Epoch    5, Batch 591/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7594, mem  6.95 GB, total_time 0.887s, data 0.0006s, fwd 0.401s, bw 0.474s, opt 0.000s
+[2026-12-06 22:27:29,100][walrus.trainer.training][INFO] - Epoch    5, Batch 601/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3764, mem  6.78 GB, total_time 0.877s, data 0.0005s, fwd 0.408s, bw 0.418s, opt 0.000s
+[2026-12-06 22:27:37,920][walrus.trainer.training][INFO] - Epoch    5, Batch 611/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6975, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.419s, bw 0.461s, opt 0.000s
+[2026-12-06 22:27:46,756][walrus.trainer.training][INFO] - Epoch    5, Batch 621/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1346, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.434s, bw 0.398s, opt 0.000s
+[2026-12-06 22:27:55,581][walrus.trainer.training][INFO] - Epoch    5, Batch 631/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1158, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.415s, bw 0.464s, opt 0.000s
+[2026-12-06 22:28:04,410][walrus.trainer.training][INFO] - Epoch    5, Batch 641/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5065, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.410s, bw 0.421s, opt 0.000s
+[2026-12-06 22:28:13,230][walrus.trainer.training][INFO] - Epoch    5, Batch 651/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8371, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.403s, bw 0.474s, opt 0.000s
+[2026-12-06 22:28:22,063][walrus.trainer.training][INFO] - Epoch    5, Batch 661/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6220, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.412s, bw 0.420s, opt 0.000s
+[2026-12-06 22:28:30,900][walrus.trainer.training][INFO] - Epoch    5, Batch 671/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3106, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.473s, opt 0.000s
+[2026-12-06 22:28:39,722][walrus.trainer.training][INFO] - Epoch    5, Batch 681/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3190, mem  6.78 GB, total_time 0.877s, data 0.0004s, fwd 0.407s, bw 0.420s, opt 0.000s
+[2026-12-06 22:28:48,553][walrus.trainer.training][INFO] - Epoch    5, Batch 691/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7867, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.420s, bw 0.460s, opt 0.000s
+[2026-12-06 22:28:57,393][walrus.trainer.training][INFO] - Epoch    5, Batch 701/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.8548, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:29:06,217][walrus.trainer.training][INFO] - Epoch    5, Batch 711/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8626, mem  6.95 GB, total_time 0.888s, data 0.0004s, fwd 0.418s, bw 0.462s, opt 0.000s
+[2026-12-06 22:29:15,055][walrus.trainer.training][INFO] - Epoch    5, Batch 721/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2719, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.416s, bw 0.416s, opt 0.000s
+[2026-12-06 22:29:23,883][walrus.trainer.training][INFO] - Epoch    5, Batch 731/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3074, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.402s, bw 0.476s, opt 0.000s
+[2026-12-06 22:29:32,716][walrus.trainer.training][INFO] - Epoch    5, Batch 741/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1938, mem  6.78 GB, total_time 0.878s, data 0.0007s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 22:29:41,540][walrus.trainer.training][INFO] - Epoch    5, Batch 751/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3610, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.403s, bw 0.473s, opt 0.000s
+[2026-12-06 22:29:50,369][walrus.trainer.training][INFO] - Epoch    5, Batch 761/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7815, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.412s, bw 0.418s, opt 0.000s
+[2026-12-06 22:29:59,271][walrus.trainer.training][INFO] - Epoch    5, Batch 771/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.8172, mem  6.95 GB, total_time 0.896s, data 0.0010s, fwd 0.403s, bw 0.475s, opt 0.000s
+[2026-12-06 22:30:08,105][walrus.trainer.training][INFO] - Epoch    5, Batch 781/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6306, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.437s, bw 0.392s, opt 0.000s
+[2026-12-06 22:30:16,935][walrus.trainer.training][INFO] - Epoch    5, Batch 791/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1458, mem  6.95 GB, total_time 0.888s, data 0.0007s, fwd 0.403s, bw 0.475s, opt 0.000s
+[2026-12-06 22:30:25,770][walrus.trainer.training][INFO] - Epoch    5, Batch 801/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6765, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 22:30:34,600][walrus.trainer.training][INFO] - Epoch    5, Batch 811/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6078, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.404s, bw 0.474s, opt 0.000s
+[2026-12-06 22:30:43,437][walrus.trainer.training][INFO] - Epoch    5, Batch 821/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0725, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.414s, bw 0.418s, opt 0.000s
+[2026-12-06 22:30:52,261][walrus.trainer.training][INFO] - Epoch    5, Batch 831/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5681, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.407s, bw 0.471s, opt 0.000s
+[2026-12-06 22:31:01,091][walrus.trainer.training][INFO] - Epoch    5, Batch 841/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2280, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 22:31:09,917][walrus.trainer.training][INFO] - Epoch    5, Batch 851/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9153, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.418s, bw 0.463s, opt 0.000s
+[2026-12-06 22:31:18,758][walrus.trainer.training][INFO] - Epoch    5, Batch 861/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2506, mem  6.78 GB, total_time 0.879s, data 0.0008s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:31:27,581][walrus.trainer.training][INFO] - Epoch    5, Batch 871/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4600, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.401s, bw 0.475s, opt 0.000s
+[2026-12-06 22:31:36,418][walrus.trainer.training][INFO] - Epoch    5, Batch 881/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6517, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 22:31:45,241][walrus.trainer.training][INFO] - Epoch    5, Batch 891/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.4617, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.405s, bw 0.472s, opt 0.000s
+[2026-12-06 22:31:54,081][walrus.trainer.training][INFO] - Epoch    5, Batch 901/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9555, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:32:02,911][walrus.trainer.training][INFO] - Epoch    5, Batch 911/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7913, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.407s, bw 0.474s, opt 0.000s
+[2026-12-06 22:32:11,980][walrus.trainer.training][INFO] - Epoch    5, Batch 921/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7243, mem  6.78 GB, total_time 0.902s, data 0.0005s, fwd 0.357s, bw 0.417s, opt 0.000s
+[2026-12-06 22:32:20,816][walrus.trainer.training][INFO] - Epoch    5, Batch 931/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7992, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 22:32:29,653][walrus.trainer.training][INFO] - Epoch    5, Batch 941/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5789, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.413s, bw 0.416s, opt 0.000s
+[2026-12-06 22:32:38,483][walrus.trainer.training][INFO] - Epoch    5, Batch 951/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2955, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.418s, bw 0.462s, opt 0.000s
+[2026-12-06 22:32:47,312][walrus.trainer.training][INFO] - Epoch    5, Batch 961/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.7284, mem  6.78 GB, total_time 0.877s, data 0.0005s, fwd 0.414s, bw 0.414s, opt 0.000s
+[2026-12-06 22:32:56,145][walrus.trainer.training][INFO] - Epoch    5, Batch 971/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9446, mem  6.95 GB, total_time 0.889s, data 0.0009s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 22:33:05,760][walrus.trainer.training][INFO] - Epoch    5, Batch 981/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.6697, mem  6.78 GB, total_time 0.956s, data 0.0006s, fwd 0.306s, bw 0.405s, opt 0.000s
+[2026-12-06 22:33:14,596][walrus.trainer.training][INFO] - Epoch    5, Batch 991/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8829, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.441s, bw 0.440s, opt 0.000s
+[2026-12-06 22:33:23,444][walrus.trainer.training][INFO] - Epoch    5, Batch 1001/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1464, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.414s, bw 0.419s, opt 0.000s
+[2026-12-06 22:33:32,283][walrus.trainer.training][INFO] - Epoch    5, Batch 1011/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2121, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.473s, opt 0.000s
+[2026-12-06 22:33:41,120][walrus.trainer.training][INFO] - Epoch    5, Batch 1021/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2937, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.442s, bw 0.391s, opt 0.000s
+[2026-12-06 22:33:49,951][walrus.trainer.training][INFO] - Epoch    5, Batch 1031/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5229, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 22:33:58,783][walrus.trainer.training][INFO] - Epoch    5, Batch 1041/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8777, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:34:12,199][walrus.trainer.training][INFO] - Epoch    5, Batch 1051/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0391, mem  6.95 GB, total_time 1.346s, data 0.0006s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 22:34:21,083][walrus.trainer.training][INFO] - Epoch    5, Batch 1061/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4009, mem  6.78 GB, total_time 0.884s, data 0.0009s, fwd 0.405s, bw 0.419s, opt 0.000s
+[2026-12-06 22:34:29,917][walrus.trainer.training][INFO] - Epoch    5, Batch 1071/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8737, mem  6.95 GB, total_time 0.889s, data 0.0007s, fwd 0.420s, bw 0.461s, opt 0.000s
+[2026-12-06 22:34:38,755][walrus.trainer.training][INFO] - Epoch    5, Batch 1081/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.1796, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:34:47,583][walrus.trainer.training][INFO] - Epoch    5, Batch 1091/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8135, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.417s, bw 0.463s, opt 0.000s
+[2026-12-06 22:34:56,431][walrus.trainer.training][INFO] - Epoch    5, Batch 1101/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0326, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:35:05,265][walrus.trainer.training][INFO] - Epoch    5, Batch 1111/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.5611, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.408s, bw 0.471s, opt 0.000s
+[2026-12-06 22:35:25,859][walrus.trainer.training][INFO] - Epoch    5, Batch 1121/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9451, mem  6.78 GB, total_time 2.052s, data 0.0008s, fwd 0.173s, bw 0.397s, opt 0.000s
+[2026-12-06 22:35:34,882][walrus.trainer.training][INFO] - Epoch    5, Batch 1131/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.0035, mem  6.95 GB, total_time 0.909s, data 0.0005s, fwd 0.420s, bw 0.460s, opt 0.000s
+[2026-12-06 22:35:43,730][walrus.trainer.training][INFO] - Epoch    5, Batch 1141/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2450, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.413s, bw 0.420s, opt 0.000s
+[2026-12-06 22:35:52,557][walrus.trainer.training][INFO] - Epoch    5, Batch 1151/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6661, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.410s, bw 0.467s, opt 0.000s
+[2026-12-06 22:36:01,398][walrus.trainer.training][INFO] - Epoch    5, Batch 1161/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7318, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.425s, bw 0.406s, opt 0.000s
+[2026-12-06 22:36:10,225][walrus.trainer.training][INFO] - Epoch    5, Batch 1171/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7126, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.417s, bw 0.463s, opt 0.000s
+[2026-12-06 22:36:19,061][walrus.trainer.training][INFO] - Epoch    5, Batch 1181/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7469, mem  6.78 GB, total_time 0.878s, data 0.0007s, fwd 0.412s, bw 0.418s, opt 0.000s
+[2026-12-06 22:36:27,893][walrus.trainer.training][INFO] - Epoch    5, Batch 1191/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1977, mem  6.95 GB, total_time 0.889s, data 0.0010s, fwd 0.405s, bw 0.473s, opt 0.000s
+[2026-12-06 22:36:46,814][walrus.trainer.training][INFO] - Epoch    5, Batch 1201/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9952, mem  6.78 GB, total_time 1.886s, data 0.0004s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:36:55,800][walrus.trainer.training][INFO] - Epoch    5, Batch 1211/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6072, mem  6.95 GB, total_time 0.905s, data 0.0005s, fwd 0.404s, bw 0.473s, opt 0.000s
+[2026-12-06 22:37:04,635][walrus.trainer.training][INFO] - Epoch    5, Batch 1221/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3843, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.426s, bw 0.406s, opt 0.000s
+[2026-12-06 22:37:13,473][walrus.trainer.training][INFO] - Epoch    5, Batch 1231/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6633, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.409s, bw 0.474s, opt 0.000s
+[2026-12-06 22:37:22,312][walrus.trainer.training][INFO] - Epoch    5, Batch 1241/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7678, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.416s, bw 0.418s, opt 0.000s
+[2026-12-06 22:37:31,151][walrus.trainer.training][INFO] - Epoch    5, Batch 1251/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7807, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.475s, opt 0.000s
+[2026-12-06 22:37:39,993][walrus.trainer.training][INFO] - Epoch    5, Batch 1261/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3319, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.413s, bw 0.420s, opt 0.000s
+[2026-12-06 22:37:48,816][walrus.trainer.training][INFO] - Epoch    5, Batch 1271/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6522, mem  6.95 GB, total_time 0.888s, data 0.0007s, fwd 0.403s, bw 0.475s, opt 0.000s
+[2026-12-06 22:38:05,254][walrus.trainer.training][INFO] - Epoch    5, Batch 1281/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5887, mem  6.78 GB, total_time 1.638s, data 0.0006s, fwd 0.408s, bw 0.419s, opt 0.000s
+[2026-12-06 22:38:14,239][walrus.trainer.training][INFO] - Epoch    5, Batch 1291/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4353, mem  6.95 GB, total_time 0.905s, data 0.0006s, fwd 0.407s, bw 0.472s, opt 0.000s
+[2026-12-06 22:38:23,086][walrus.trainer.training][INFO] - Epoch    5, Batch 1301/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8320, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.410s, bw 0.421s, opt 0.000s
+[2026-12-06 22:38:31,911][walrus.trainer.training][INFO] - Epoch    5, Batch 1311/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9368, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.404s, bw 0.476s, opt 0.000s
+[2026-12-06 22:38:40,741][walrus.trainer.training][INFO] - Epoch    5, Batch 1321/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0607, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.406s, bw 0.421s, opt 0.000s
+[2026-12-06 22:38:49,577][walrus.trainer.training][INFO] - Epoch    5, Batch 1331/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5773, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.417s, bw 0.463s, opt 0.000s
+[2026-12-06 22:38:58,422][walrus.trainer.training][INFO] - Epoch    5, Batch 1341/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5929, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.412s, bw 0.419s, opt 0.000s
+[2026-12-06 22:39:13,767][walrus.trainer.training][INFO] - Epoch    5, Batch 1351/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5703, mem  6.95 GB, total_time 1.539s, data 0.0005s, fwd 0.409s, bw 0.471s, opt 0.000s
+[2026-12-06 22:39:22,732][walrus.trainer.training][INFO] - Epoch    5, Batch 1361/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3005, mem  6.78 GB, total_time 0.892s, data 0.0005s, fwd 0.416s, bw 0.416s, opt 0.000s
+[2026-12-06 22:39:31,562][walrus.trainer.training][INFO] - Epoch    5, Batch 1371/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1479, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 22:39:40,389][walrus.trainer.training][INFO] - Epoch    5, Batch 1381/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8551, mem  6.78 GB, total_time 0.877s, data 0.0005s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 22:39:49,221][walrus.trainer.training][INFO] - Epoch    5, Batch 1391/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7610, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 22:39:58,065][walrus.trainer.training][INFO] - Epoch    5, Batch 1401/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2617, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.411s, bw 0.417s, opt 0.000s
+[2026-12-06 22:40:06,900][walrus.trainer.training][INFO] - Epoch    5, Batch 1411/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0125, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 22:40:23,534][walrus.trainer.training][INFO] - Epoch    5, Batch 1421/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.5227, mem  6.78 GB, total_time 1.658s, data 0.0010s, fwd 0.097s, bw 0.401s, opt 0.000s
+[2026-12-06 22:40:32,467][walrus.trainer.training][INFO] - Epoch    5, Batch 1431/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5083, mem  6.95 GB, total_time 0.898s, data 0.0006s, fwd 0.413s, bw 0.467s, opt 0.000s
+[2026-12-06 22:40:41,310][walrus.trainer.training][INFO] - Epoch    5, Batch 1441/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5421, mem  6.78 GB, total_time 0.879s, data 0.0006s, fwd 0.409s, bw 0.420s, opt 0.000s
+[2026-12-06 22:40:50,152][walrus.trainer.training][INFO] - Epoch    5, Batch 1451/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3960, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.408s, bw 0.473s, opt 0.000s
+[2026-12-06 22:40:58,991][walrus.trainer.training][INFO] - Epoch    5, Batch 1461/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5316, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.411s, bw 0.420s, opt 0.000s
+[2026-12-06 22:41:07,826][walrus.trainer.training][INFO] - Epoch    5, Batch 1471/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7103, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.408s, bw 0.473s, opt 0.000s
+[2026-12-06 22:41:23,628][walrus.trainer.training][INFO] - Epoch    5, Batch 1481/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.7425, mem  6.78 GB, total_time 1.574s, data 0.0008s, fwd 0.083s, bw 0.401s, opt 0.000s
+[2026-12-06 22:41:32,556][walrus.trainer.training][INFO] - Epoch    5, Batch 1491/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9590, mem  6.95 GB, total_time 0.899s, data 0.0005s, fwd 0.407s, bw 0.475s, opt 0.000s
+[2026-12-06 22:41:41,394][walrus.trainer.training][INFO] - Epoch    5, Batch 1501/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3639, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.412s, bw 0.417s, opt 0.000s
+[2026-12-06 22:41:50,221][walrus.trainer.training][INFO] - Epoch    5, Batch 1511/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2041, mem  6.95 GB, total_time 0.888s, data 0.0007s, fwd 0.406s, bw 0.473s, opt 0.000s
+[2026-12-06 22:41:59,057][walrus.trainer.training][INFO] - Epoch    5, Batch 1521/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6099, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.408s, bw 0.421s, opt 0.000s
+[2026-12-06 22:42:07,892][walrus.trainer.training][INFO] - Epoch    5, Batch 1531/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5659, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.408s, bw 0.470s, opt 0.000s
+[2026-12-06 22:42:16,732][walrus.trainer.training][INFO] - Epoch    5, Batch 1541/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9967, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.409s, bw 0.420s, opt 0.000s
+[2026-12-06 22:42:25,560][walrus.trainer.training][INFO] - Epoch    5, Batch 1551/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8105, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.403s, bw 0.476s, opt 0.000s
+[2026-12-06 22:42:40,497][walrus.trainer.training][INFO] - Epoch    5, Batch 1561/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6125, mem  6.78 GB, total_time 1.488s, data 0.0008s, fwd 0.440s, bw 0.396s, opt 0.000s
+[2026-12-06 22:42:49,473][walrus.trainer.training][INFO] - Epoch    5, Batch 1571/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0041, mem  6.95 GB, total_time 0.904s, data 0.0005s, fwd 0.406s, bw 0.476s, opt 0.000s
+[2026-12-06 22:42:58,322][walrus.trainer.training][INFO] - Epoch    5, Batch 1581/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6850, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.420s, bw 0.413s, opt 0.000s
+[2026-12-06 22:43:07,169][walrus.trainer.training][INFO] - Epoch    5, Batch 1591/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0448, mem  6.95 GB, total_time 0.890s, data 0.0008s, fwd 0.407s, bw 0.474s, opt 0.000s
+[2026-12-06 22:43:16,022][walrus.trainer.training][INFO] - Epoch    5, Batch 1601/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1199, mem  6.78 GB, total_time 0.880s, data 0.0007s, fwd 0.408s, bw 0.419s, opt 0.000s
+[2026-12-06 22:43:24,866][walrus.trainer.training][INFO] - Epoch    5, Batch 1611/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8796, mem  6.95 GB, total_time 0.890s, data 0.0008s, fwd 0.408s, bw 0.475s, opt 0.000s
+[2026-12-06 22:43:33,710][walrus.trainer.training][INFO] - Epoch    5, Batch 1621/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4817, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.413s, bw 0.418s, opt 0.000s
+[2026-12-06 22:43:48,976][walrus.trainer.training][INFO] - Epoch    5, Batch 1631/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0791, mem  6.95 GB, total_time 1.531s, data 0.0006s, fwd 0.416s, bw 0.465s, opt 0.000s
+[2026-12-06 22:43:57,904][walrus.trainer.training][INFO] - Epoch    5, Batch 1641/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3942, mem  6.78 GB, total_time 0.888s, data 0.0005s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:44:06,739][walrus.trainer.training][INFO] - Epoch    5, Batch 1651/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6531, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.402s, bw 0.475s, opt 0.000s
+[2026-12-06 22:44:15,581][walrus.trainer.training][INFO] - Epoch    5, Batch 1661/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8852, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.409s, bw 0.421s, opt 0.000s
+[2026-12-06 22:44:24,422][walrus.trainer.training][INFO] - Epoch    5, Batch 1671/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2232, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.403s, bw 0.476s, opt 0.000s
+[2026-12-06 22:44:33,269][walrus.trainer.training][INFO] - Epoch    5, Batch 1681/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.6222, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.410s, bw 0.418s, opt 0.000s
+[2026-12-06 22:44:42,113][walrus.trainer.training][INFO] - Epoch    5, Batch 1691/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4826, mem  6.95 GB, total_time 0.890s, data 0.0006s, fwd 0.406s, bw 0.475s, opt 0.000s
+[2026-12-06 22:44:55,644][walrus.trainer.training][INFO] - Epoch    5, Batch 1701/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5113, mem  6.78 GB, total_time 1.371s, data 0.0044s, fwd 0.236s, bw 1.123s, opt 0.004s
+[2026-12-06 22:45:07,769][walrus.trainer.training][INFO] - Epoch    5, Batch 1711/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4591, mem  6.95 GB, total_time 1.193s, data 0.0008s, fwd 0.405s, bw 0.472s, opt 0.000s
+[2026-12-06 22:45:16,654][walrus.trainer.training][INFO] - Epoch    5, Batch 1721/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4671, mem  6.78 GB, total_time 0.885s, data 0.0005s, fwd 0.410s, bw 0.418s, opt 0.000s
+[2026-12-06 22:45:25,484][walrus.trainer.training][INFO] - Epoch    5, Batch 1731/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7867, mem  6.95 GB, total_time 0.888s, data 0.0008s, fwd 0.403s, bw 0.476s, opt 0.000s
+[2026-12-06 22:45:34,331][walrus.trainer.training][INFO] - Epoch    5, Batch 1741/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7931, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.410s, bw 0.422s, opt 0.000s
+[2026-12-06 22:45:43,167][walrus.trainer.training][INFO] - Epoch    5, Batch 1751/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3218, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.407s, bw 0.474s, opt 0.000s
+[2026-12-06 22:45:57,968][walrus.trainer.training][INFO] - Epoch    5, Batch 1761/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6530, mem  6.78 GB, total_time 1.474s, data 0.0022s, fwd 0.262s, bw 0.385s, opt 0.000s
+[2026-12-06 22:46:06,895][walrus.trainer.training][INFO] - Epoch    5, Batch 1771/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9340, mem  6.95 GB, total_time 0.899s, data 0.0005s, fwd 0.423s, bw 0.457s, opt 0.000s
+[2026-12-06 22:46:15,750][walrus.trainer.training][INFO] - Epoch    5, Batch 1781/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8895, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.420s, bw 0.410s, opt 0.000s
+[2026-12-06 22:46:24,589][walrus.trainer.training][INFO] - Epoch    5, Batch 1791/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6313, mem  6.95 GB, total_time 0.889s, data 0.0009s, fwd 0.404s, bw 0.477s, opt 0.000s
+[2026-12-06 22:46:33,442][walrus.trainer.training][INFO] - Epoch    5, Batch 1801/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4947, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:46:42,263][walrus.trainer.training][INFO] - Epoch    5, Batch 1811/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5255, mem  6.95 GB, total_time 0.887s, data 0.0005s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 22:46:51,112][walrus.trainer.training][INFO] - Epoch    5, Batch 1821/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6959, mem  6.78 GB, total_time 0.879s, data 0.0006s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 22:46:59,941][walrus.trainer.training][INFO] - Epoch    5, Batch 1831/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9370, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.416s, bw 0.465s, opt 0.000s
+[2026-12-06 22:47:17,521][walrus.trainer.training][INFO] - Epoch    5, Batch 1841/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9566, mem  6.78 GB, total_time 1.752s, data 0.0008s, fwd 0.096s, bw 0.385s, opt 0.000s
+[2026-12-06 22:47:26,420][walrus.trainer.training][INFO] - Epoch    5, Batch 1851/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3336, mem  6.95 GB, total_time 0.896s, data 0.0005s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 22:47:35,265][walrus.trainer.training][INFO] - Epoch    5, Batch 1861/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4958, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 22:47:44,095][walrus.trainer.training][INFO] - Epoch    5, Batch 1871/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2498, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.406s, bw 0.473s, opt 0.000s
+[2026-12-06 22:47:52,938][walrus.trainer.training][INFO] - Epoch    5, Batch 1881/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.5189, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.408s, bw 0.420s, opt 0.000s
+[2026-12-06 22:48:01,767][walrus.trainer.training][INFO] - Epoch    5, Batch 1891/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5309, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.411s, bw 0.470s, opt 0.000s
+[2026-12-06 22:48:10,888][walrus.trainer.training][INFO] - Epoch    5, Batch 1901/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2532, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.407s, bw 0.420s, opt 0.000s
+[2026-12-06 22:48:25,438][walrus.trainer.training][INFO] - Epoch    5, Batch 1911/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7910, mem  6.95 GB, total_time 1.476s, data 0.0004s, fwd 0.420s, bw 0.461s, opt 0.000s
+[2026-12-06 22:48:34,354][walrus.trainer.training][INFO] - Epoch    5, Batch 1921/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6276, mem  6.78 GB, total_time 0.898s, data 0.0004s, fwd 0.424s, bw 0.408s, opt 0.000s
+[2026-12-06 22:48:43,195][walrus.trainer.training][INFO] - Epoch    5, Batch 1931/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2993, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.422s, bw 0.459s, opt 0.000s
+[2026-12-06 22:48:52,044][walrus.trainer.training][INFO] - Epoch    5, Batch 1941/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7523, mem  6.78 GB, total_time 0.879s, data 0.0009s, fwd 0.409s, bw 0.420s, opt 0.000s
+[2026-12-06 22:49:00,880][walrus.trainer.training][INFO] - Epoch    5, Batch 1951/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4523, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.403s, bw 0.473s, opt 0.000s
+[2026-12-06 22:49:09,740][walrus.trainer.training][INFO] - Epoch    5, Batch 1961/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8851, mem  6.78 GB, total_time 0.881s, data 0.0004s, fwd 0.409s, bw 0.420s, opt 0.000s
+[2026-12-06 22:49:24,683][walrus.trainer.training][INFO] - Epoch    5, Batch 1971/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0059, mem  6.95 GB, total_time 1.498s, data 0.0005s, fwd 0.405s, bw 0.476s, opt 0.000s
+[2026-12-06 22:49:33,588][walrus.trainer.training][INFO] - Epoch    5, Batch 1981/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4109, mem  6.78 GB, total_time 0.887s, data 0.0004s, fwd 0.414s, bw 0.418s, opt 0.000s
+[2026-12-06 22:49:42,394][walrus.trainer.training][INFO] - Epoch    5, Batch 1991/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3463, mem  6.95 GB, total_time 0.886s, data 0.0002s, fwd 0.401s, bw 0.475s, opt 0.000s
+[2026-12-06 22:49:50,319][walrus.trainer.training][INFO] - Epoch 5/6: training loss 23.3228
+[2026-12-06 22:50:01,003][walrus.trainer.training][INFO] - Epoch 5/6: starting rollout valid validation
+[2026-12-06 22:50:01,004][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=True on rank 0
+[2026-12-06 22:50:27,362][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 1/12, Rank   0: Field-time-averaged VRMSE  0.3284, mem  2.13 GB, total_time 20.523s, model 17.4844s
+[2026-12-06 22:50:28,748][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch5_rank0_rollout_valid_batch0_planetswe.mp4'
+[2026-12-06 22:50:29,154][matplotlib.font_manager][WARNING] - findfont: Failed to find font weight semibold for DejaVu Sans, now using 700.
+[2026-12-06 22:50:29,443][matplotlib.font_manager][WARNING] - findfont: Failed to find font weight semibold for DejaVu Sans, now using 700.
+[2026-12-06 22:50:55,910][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 2/12, Rank   0: Field-time-averaged VRMSE  0.4513, mem  2.13 GB, total_time 15.676s, model 15.3951s
+[2026-12-06 22:50:56,745][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch5_rank0_rollout_valid_batch1_planetswe.mp4'
+[2026-12-06 22:51:23,008][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 3/12, Rank   0: Field-time-averaged VRMSE  0.2523, mem  2.13 GB, total_time 15.688s, model 15.4070s
+[2026-12-06 22:51:38,683][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 4/12, Rank   0: Field-time-averaged VRMSE  0.3543, mem  2.13 GB, total_time 15.673s, model 15.3911s
+[2026-12-06 22:51:54,358][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 5/12, Rank   0: Field-time-averaged VRMSE  0.4086, mem  2.13 GB, total_time 15.674s, model 15.3929s
+[2026-12-06 22:52:10,033][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 6/12, Rank   0: Field-time-averaged VRMSE  0.3130, mem  2.13 GB, total_time 15.674s, model 15.3916s
+[2026-12-06 22:52:25,710][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 7/12, Rank   0: Field-time-averaged VRMSE  0.3659, mem  2.13 GB, total_time 15.674s, model 15.3919s
+[2026-12-06 22:52:41,384][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 8/12, Rank   0: Field-time-averaged VRMSE  0.2948, mem  2.13 GB, total_time 15.673s, model 15.3904s
+[2026-12-06 22:52:57,063][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 9/12, Rank   0: Field-time-averaged VRMSE  0.3299, mem  2.13 GB, total_time 15.678s, model 15.3916s
+[2026-12-06 22:53:12,740][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 10/12, Rank   0: Field-time-averaged VRMSE  0.4475, mem  2.13 GB, total_time 15.676s, model 15.3919s
+[2026-12-06 22:53:28,416][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 11/12, Rank   0: Field-time-averaged VRMSE  0.3232, mem  2.13 GB, total_time 15.673s, model 15.3905s
+[2026-12-06 22:53:44,089][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 12/12, Rank   0: Field-time-averaged VRMSE  0.3777, mem  2.13 GB, total_time 15.672s, model 15.3911s
+[2026-12-06 22:53:50,964][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch5_rank0_rollout_valid_batch11_planetswe.mp4'
+output_dir /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_losses/epoch_5_rank0_rollout_valid
+[2026-12-06 22:54:02,428][walrus.trainer.training][INFO] - Wrote out time logs to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_time_logs_epoch5_rank0.pkl
+[2026-12-06 22:54:02,579][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_loss_dict_epoch5_rank0.pkl
+[2026-12-06 22:54:02,592][walrus.trainer.training][INFO] - Epoch 5/6: rollout valid loss 14.849993705749512
+[2026-12-06 22:54:02,987][walrus.trainer.checkpoints][INFO] - Save checkpoint /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/last
+[2026-12-06 22:54:06,824][walrus.trainer.training][INFO] - Epoch 6/6: starting training
+[2026-12-06 22:54:15,265][walrus.trainer.training][INFO] - Epoch    6, Batch 1/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7577, mem  6.78 GB, total_time 0.748s, data 2.3656s, fwd 4.027s, bw 1.080s, opt 0.000s
+[2026-12-06 22:54:24,559][walrus.trainer.training][INFO] - Epoch    6, Batch 11/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0365, mem  6.95 GB, total_time 0.934s, data 0.0010s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 22:54:33,395][walrus.trainer.training][INFO] - Epoch    6, Batch 21/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1781, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.412s, bw 0.418s, opt 0.000s
+[2026-12-06 22:54:42,233][walrus.trainer.training][INFO] - Epoch    6, Batch 31/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8846, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 22:54:51,076][walrus.trainer.training][INFO] - Epoch    6, Batch 41/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8720, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.425s, bw 0.406s, opt 0.000s
+[2026-12-06 22:54:59,913][walrus.trainer.training][INFO] - Epoch    6, Batch 51/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3127, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.414s, bw 0.465s, opt 0.000s
+[2026-12-06 22:55:08,751][walrus.trainer.training][INFO] - Epoch    6, Batch 61/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4082, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.411s, bw 0.418s, opt 0.000s
+[2026-12-06 22:55:17,587][walrus.trainer.training][INFO] - Epoch    6, Batch 71/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5036, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.418s, bw 0.462s, opt 0.000s
+[2026-12-06 22:55:26,439][walrus.trainer.training][INFO] - Epoch    6, Batch 81/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1451, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.410s, bw 0.421s, opt 0.000s
+[2026-12-06 22:55:35,275][walrus.trainer.training][INFO] - Epoch    6, Batch 91/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3923, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 22:55:44,116][walrus.trainer.training][INFO] - Epoch    6, Batch 101/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1765, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.410s, bw 0.421s, opt 0.000s
+[2026-12-06 22:55:52,954][walrus.trainer.training][INFO] - Epoch    6, Batch 111/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3624, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.407s, bw 0.473s, opt 0.000s
+[2026-12-06 22:56:15,034][walrus.trainer.training][INFO] - Epoch    6, Batch 121/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3348, mem  6.78 GB, total_time 2.205s, data 0.2193s, fwd 4.886s, bw 0.491s, opt 0.001s
+[2026-12-06 22:56:24,133][walrus.trainer.training][INFO] - Epoch    6, Batch 131/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9115, mem  6.95 GB, total_time 0.913s, data 0.0008s, fwd 0.404s, bw 0.474s, opt 0.000s
+[2026-12-06 22:56:32,971][walrus.trainer.training][INFO] - Epoch    6, Batch 141/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7179, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.421s, bw 0.411s, opt 0.000s
+[2026-12-06 22:56:45,994][walrus.trainer.training][INFO] - Epoch    6, Batch 151/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9673, mem  6.95 GB, total_time 1.307s, data 0.0007s, fwd 0.432s, bw 0.449s, opt 0.000s
+[2026-12-06 22:56:54,885][walrus.trainer.training][INFO] - Epoch    6, Batch 161/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8599, mem  6.78 GB, total_time 0.885s, data 0.0005s, fwd 0.427s, bw 0.405s, opt 0.000s
+[2026-12-06 22:57:03,730][walrus.trainer.training][INFO] - Epoch    6, Batch 171/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7697, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.406s, bw 0.476s, opt 0.000s
+[2026-12-06 22:57:12,586][walrus.trainer.training][INFO] - Epoch    6, Batch 181/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4324, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.413s, bw 0.419s, opt 0.000s
+[2026-12-06 22:57:21,421][walrus.trainer.training][INFO] - Epoch    6, Batch 191/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2980, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.414s, bw 0.465s, opt 0.000s
+[2026-12-06 22:57:30,264][walrus.trainer.training][INFO] - Epoch    6, Batch 201/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4780, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 22:57:39,108][walrus.trainer.training][INFO] - Epoch    6, Batch 211/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1535, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.424s, bw 0.457s, opt 0.000s
+[2026-12-06 22:57:52,291][walrus.trainer.training][INFO] - Epoch    6, Batch 221/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7644, mem  6.78 GB, total_time 1.313s, data 0.0007s, fwd 0.170s, bw 0.409s, opt 0.000s
+[2026-12-06 22:58:01,284][walrus.trainer.training][INFO] - Epoch    6, Batch 231/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5127, mem  6.95 GB, total_time 0.905s, data 0.0006s, fwd 0.400s, bw 0.476s, opt 0.000s
+[2026-12-06 22:58:10,128][walrus.trainer.training][INFO] - Epoch    6, Batch 241/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6062, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.412s, bw 0.417s, opt 0.000s
+[2026-12-06 22:58:18,972][walrus.trainer.training][INFO] - Epoch    6, Batch 251/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7676, mem  6.95 GB, total_time 0.890s, data 0.0008s, fwd 0.405s, bw 0.473s, opt 0.000s
+[2026-12-06 22:58:27,811][walrus.trainer.training][INFO] - Epoch    6, Batch 261/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2479, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.413s, bw 0.419s, opt 0.000s
+[2026-12-06 22:58:36,653][walrus.trainer.training][INFO] - Epoch    6, Batch 271/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5460, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.409s, bw 0.473s, opt 0.000s
+[2026-12-06 22:58:49,352][walrus.trainer.training][INFO] - Epoch    6, Batch 281/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0001, mem  6.78 GB, total_time 1.261s, data 0.0008s, fwd 0.092s, bw 0.389s, opt 0.000s
+[2026-12-06 22:59:00,932][walrus.trainer.training][INFO] - Epoch    6, Batch 291/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4461, mem  6.95 GB, total_time 1.164s, data 0.0010s, fwd 0.417s, bw 0.463s, opt 0.000s
+[2026-12-06 22:59:09,801][walrus.trainer.training][INFO] - Epoch    6, Batch 301/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4258, mem  6.78 GB, total_time 0.885s, data 0.0005s, fwd 0.409s, bw 0.420s, opt 0.000s
+[2026-12-06 22:59:18,640][walrus.trainer.training][INFO] - Epoch    6, Batch 311/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9546, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 22:59:27,504][walrus.trainer.training][INFO] - Epoch    6, Batch 321/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2887, mem  6.78 GB, total_time 0.881s, data 0.0005s, fwd 0.413s, bw 0.418s, opt 0.000s
+[2026-12-06 22:59:36,337][walrus.trainer.training][INFO] - Epoch    6, Batch 331/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6582, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.407s, bw 0.474s, opt 0.000s
+[2026-12-06 22:59:51,359][walrus.trainer.training][INFO] - Epoch    6, Batch 341/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0957, mem  6.78 GB, total_time 1.496s, data 0.0006s, fwd 0.427s, bw 0.406s, opt 0.000s
+[2026-12-06 23:00:00,287][walrus.trainer.training][INFO] - Epoch    6, Batch 351/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0217, mem  6.95 GB, total_time 0.899s, data 0.0005s, fwd 0.407s, bw 0.472s, opt 0.000s
+[2026-12-06 23:00:09,128][walrus.trainer.training][INFO] - Epoch    6, Batch 361/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6913, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.417s, bw 0.416s, opt 0.000s
+[2026-12-06 23:00:17,962][walrus.trainer.training][INFO] - Epoch    6, Batch 371/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5911, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.415s, bw 0.464s, opt 0.000s
+[2026-12-06 23:00:26,805][walrus.trainer.training][INFO] - Epoch    6, Batch 381/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7614, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:00:35,645][walrus.trainer.training][INFO] - Epoch    6, Batch 391/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9726, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.418s, bw 0.463s, opt 0.000s
+[2026-12-06 23:00:50,529][walrus.trainer.training][INFO] - Epoch    6, Batch 401/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5680, mem  6.78 GB, total_time 1.482s, data 0.0008s, fwd 0.088s, bw 0.393s, opt 0.000s
+[2026-12-06 23:00:59,531][walrus.trainer.training][INFO] - Epoch    6, Batch 411/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6743, mem  6.95 GB, total_time 0.906s, data 0.0006s, fwd 0.413s, bw 0.468s, opt 0.000s
+[2026-12-06 23:01:08,411][walrus.trainer.training][INFO] - Epoch    6, Batch 421/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9473, mem  6.78 GB, total_time 0.883s, data 0.0008s, fwd 0.408s, bw 0.420s, opt 0.000s
+[2026-12-06 23:01:17,256][walrus.trainer.training][INFO] - Epoch    6, Batch 431/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4632, mem  6.95 GB, total_time 0.890s, data 0.0008s, fwd 0.423s, bw 0.457s, opt 0.000s
+[2026-12-06 23:01:26,093][walrus.trainer.training][INFO] - Epoch    6, Batch 441/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9941, mem  6.78 GB, total_time 0.878s, data 0.0007s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 23:01:34,933][walrus.trainer.training][INFO] - Epoch    6, Batch 451/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.4170, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.409s, bw 0.471s, opt 0.000s
+[2026-12-06 23:01:49,607][walrus.trainer.training][INFO] - Epoch    6, Batch 461/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5455, mem  6.78 GB, total_time 1.458s, data 0.0006s, fwd 0.070s, bw 0.405s, opt 0.000s
+[2026-12-06 23:01:58,563][walrus.trainer.training][INFO] - Epoch    6, Batch 471/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8732, mem  6.95 GB, total_time 0.905s, data 0.0007s, fwd 0.403s, bw 0.476s, opt 0.000s
+[2026-12-06 23:02:07,412][walrus.trainer.training][INFO] - Epoch    6, Batch 481/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5142, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 23:02:16,252][walrus.trainer.training][INFO] - Epoch    6, Batch 491/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9296, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 23:02:25,107][walrus.trainer.training][INFO] - Epoch    6, Batch 501/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9154, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.428s, bw 0.404s, opt 0.000s
+[2026-12-06 23:02:33,940][walrus.trainer.training][INFO] - Epoch    6, Batch 511/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9046, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.408s, bw 0.470s, opt 0.000s
+[2026-12-06 23:02:48,790][walrus.trainer.training][INFO] - Epoch    6, Batch 521/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6707, mem  6.78 GB, total_time 1.473s, data 0.0008s, fwd 0.152s, bw 0.369s, opt 0.000s
+[2026-12-06 23:02:57,754][walrus.trainer.training][INFO] - Epoch    6, Batch 531/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5493, mem  6.95 GB, total_time 0.908s, data 0.0004s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 23:03:06,602][walrus.trainer.training][INFO] - Epoch    6, Batch 541/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4083, mem  6.78 GB, total_time 0.879s, data 0.0008s, fwd 0.408s, bw 0.421s, opt 0.000s
+[2026-12-06 23:03:15,447][walrus.trainer.training][INFO] - Epoch    6, Batch 551/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7512, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.418s, bw 0.466s, opt 0.000s
+[2026-12-06 23:03:24,292][walrus.trainer.training][INFO] - Epoch    6, Batch 561/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.0798, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.430s, bw 0.406s, opt 0.000s
+[2026-12-06 23:03:33,132][walrus.trainer.training][INFO] - Epoch    6, Batch 571/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9258, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.474s, opt 0.001s
+[2026-12-06 23:03:48,574][walrus.trainer.training][INFO] - Epoch    6, Batch 581/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9041, mem  6.78 GB, total_time 1.536s, data 0.0762s, fwd 0.520s, bw 0.345s, opt 0.000s
+[2026-12-06 23:03:57,466][walrus.trainer.training][INFO] - Epoch    6, Batch 591/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7208, mem  6.95 GB, total_time 0.897s, data 0.0005s, fwd 0.402s, bw 0.475s, opt 0.000s
+[2026-12-06 23:04:06,309][walrus.trainer.training][INFO] - Epoch    6, Batch 601/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3594, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.422s, bw 0.408s, opt 0.000s
+[2026-12-06 23:04:15,144][walrus.trainer.training][INFO] - Epoch    6, Batch 611/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2987, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.405s, bw 0.476s, opt 0.000s
+[2026-12-06 23:04:23,993][walrus.trainer.training][INFO] - Epoch    6, Batch 621/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4287, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 23:04:32,839][walrus.trainer.training][INFO] - Epoch    6, Batch 631/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7675, mem  6.95 GB, total_time 0.890s, data 0.0008s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 23:04:49,028][walrus.trainer.training][INFO] - Epoch    6, Batch 641/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3984, mem  6.78 GB, total_time 1.613s, data 0.0008s, fwd 0.226s, bw 0.416s, opt 0.000s
+[2026-12-06 23:04:57,980][walrus.trainer.training][INFO] - Epoch    6, Batch 651/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5680, mem  6.95 GB, total_time 0.901s, data 0.0005s, fwd 0.420s, bw 0.462s, opt 0.000s
+[2026-12-06 23:05:06,843][walrus.trainer.training][INFO] - Epoch    6, Batch 661/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3169, mem  6.78 GB, total_time 0.881s, data 0.0004s, fwd 0.408s, bw 0.421s, opt 0.000s
+[2026-12-06 23:05:15,684][walrus.trainer.training][INFO] - Epoch    6, Batch 671/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3749, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.419s, bw 0.461s, opt 0.000s
+[2026-12-06 23:05:24,532][walrus.trainer.training][INFO] - Epoch    6, Batch 681/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8360, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.422s, bw 0.409s, opt 0.000s
+[2026-12-06 23:05:33,368][walrus.trainer.training][INFO] - Epoch    6, Batch 691/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8292, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.421s, bw 0.461s, opt 0.000s
+[2026-12-06 23:05:47,888][walrus.trainer.training][INFO] - Epoch    6, Batch 701/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1357, mem  6.78 GB, total_time 1.444s, data 0.0008s, fwd 0.078s, bw 0.421s, opt 0.000s
+[2026-12-06 23:05:56,851][walrus.trainer.training][INFO] - Epoch    6, Batch 711/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5504, mem  6.95 GB, total_time 0.905s, data 0.0008s, fwd 0.410s, bw 0.470s, opt 0.000s
+[2026-12-06 23:06:05,713][walrus.trainer.training][INFO] - Epoch    6, Batch 721/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9279, mem  6.78 GB, total_time 0.881s, data 0.0004s, fwd 0.413s, bw 0.418s, opt 0.000s
+[2026-12-06 23:06:14,552][walrus.trainer.training][INFO] - Epoch    6, Batch 731/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6520, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.404s, bw 0.477s, opt 0.000s
+[2026-12-06 23:06:23,400][walrus.trainer.training][INFO] - Epoch    6, Batch 741/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4339, mem  6.78 GB, total_time 0.879s, data 0.0003s, fwd 0.412s, bw 0.420s, opt 0.000s
+[2026-12-06 23:06:32,238][walrus.trainer.training][INFO] - Epoch    6, Batch 751/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7474, mem  6.95 GB, total_time 0.889s, data 0.0004s, fwd 0.409s, bw 0.471s, opt 0.000s
+[2026-12-06 23:06:47,773][walrus.trainer.training][INFO] - Epoch    6, Batch 761/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5291, mem  6.78 GB, total_time 1.547s, data 0.0005s, fwd 0.422s, bw 0.407s, opt 0.000s
+[2026-12-06 23:06:56,735][walrus.trainer.training][INFO] - Epoch    6, Batch 771/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7254, mem  6.95 GB, total_time 0.903s, data 0.0007s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 23:07:05,580][walrus.trainer.training][INFO] - Epoch    6, Batch 781/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4887, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.421s, bw 0.409s, opt 0.000s
+[2026-12-06 23:07:14,415][walrus.trainer.training][INFO] - Epoch    6, Batch 791/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2273, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.401s, bw 0.476s, opt 0.000s
+[2026-12-06 23:07:23,262][walrus.trainer.training][INFO] - Epoch    6, Batch 801/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1363, mem  6.78 GB, total_time 0.879s, data 0.0003s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 23:07:32,108][walrus.trainer.training][INFO] - Epoch    6, Batch 811/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5653, mem  6.95 GB, total_time 0.890s, data 0.0009s, fwd 0.404s, bw 0.474s, opt 0.000s
+[2026-12-06 23:07:47,448][walrus.trainer.training][INFO] - Epoch    6, Batch 821/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0836, mem  6.78 GB, total_time 1.528s, data 0.0007s, fwd 0.094s, bw 0.391s, opt 0.000s
+[2026-12-06 23:07:56,393][walrus.trainer.training][INFO] - Epoch    6, Batch 831/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6730, mem  6.95 GB, total_time 0.901s, data 0.0005s, fwd 0.404s, bw 0.474s, opt 0.000s
+[2026-12-06 23:08:05,234][walrus.trainer.training][INFO] - Epoch    6, Batch 841/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8059, mem  6.78 GB, total_time 0.879s, data 0.0010s, fwd 0.421s, bw 0.408s, opt 0.000s
+[2026-12-06 23:08:14,066][walrus.trainer.training][INFO] - Epoch    6, Batch 851/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6737, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 23:08:22,914][walrus.trainer.training][INFO] - Epoch    6, Batch 861/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6107, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.425s, bw 0.407s, opt 0.000s
+[2026-12-06 23:08:31,753][walrus.trainer.training][INFO] - Epoch    6, Batch 871/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4986, mem  6.95 GB, total_time 0.889s, data 0.0011s, fwd 0.405s, bw 0.476s, opt 0.000s
+[2026-12-06 23:08:46,627][walrus.trainer.training][INFO] - Epoch    6, Batch 881/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2961, mem  6.78 GB, total_time 1.484s, data 0.0008s, fwd 5.920s, bw 0.927s, opt 0.001s
+[2026-12-06 23:08:57,784][walrus.trainer.training][INFO] - Epoch    6, Batch 891/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7383, mem  6.95 GB, total_time 1.109s, data 0.0006s, fwd 0.406s, bw 0.475s, opt 0.000s
+[2026-12-06 23:09:06,804][walrus.trainer.training][INFO] - Epoch    6, Batch 901/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6907, mem  6.78 GB, total_time 0.907s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:09:15,630][walrus.trainer.training][INFO] - Epoch    6, Batch 911/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4913, mem  6.95 GB, total_time 0.888s, data 0.0005s, fwd 0.407s, bw 0.473s, opt 0.000s
+[2026-12-06 23:09:24,474][walrus.trainer.training][INFO] - Epoch    6, Batch 921/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8925, mem  6.78 GB, total_time 0.879s, data 0.0009s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 23:09:33,311][walrus.trainer.training][INFO] - Epoch    6, Batch 931/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3861, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.421s, bw 0.462s, opt 0.000s
+[2026-12-06 23:09:42,172][walrus.trainer.training][INFO] - Epoch    6, Batch 941/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2385, mem  6.78 GB, total_time 0.881s, data 0.0006s, fwd 0.425s, bw 0.407s, opt 0.000s
+[2026-12-06 23:09:51,006][walrus.trainer.training][INFO] - Epoch    6, Batch 951/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4287, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.405s, bw 0.474s, opt 0.000s
+[2026-12-06 23:10:06,439][walrus.trainer.training][INFO] - Epoch    6, Batch 961/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6498, mem  6.78 GB, total_time 1.537s, data 0.0004s, fwd 0.414s, bw 0.419s, opt 0.000s
+[2026-12-06 23:10:15,372][walrus.trainer.training][INFO] - Epoch    6, Batch 971/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3038, mem  6.95 GB, total_time 0.900s, data 0.0005s, fwd 0.405s, bw 0.473s, opt 0.000s
+[2026-12-06 23:10:24,221][walrus.trainer.training][INFO] - Epoch    6, Batch 981/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8962, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.417s, bw 0.416s, opt 0.000s
+[2026-12-06 23:10:33,059][walrus.trainer.training][INFO] - Epoch    6, Batch 991/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6347, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 23:10:41,894][walrus.trainer.training][INFO] - Epoch    6, Batch 1001/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0290, mem  6.78 GB, total_time 0.878s, data 0.0004s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 23:10:50,722][walrus.trainer.training][INFO] - Epoch    6, Batch 1011/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9074, mem  6.95 GB, total_time 0.888s, data 0.0004s, fwd 0.401s, bw 0.477s, opt 0.000s
+[2026-12-06 23:10:59,568][walrus.trainer.training][INFO] - Epoch    6, Batch 1021/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5742, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.408s, bw 0.421s, opt 0.000s
+[2026-12-06 23:11:15,947][walrus.trainer.training][INFO] - Epoch    6, Batch 1031/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6418, mem  6.95 GB, total_time 1.642s, data 0.0007s, fwd 0.418s, bw 0.462s, opt 0.000s
+[2026-12-06 23:11:24,925][walrus.trainer.training][INFO] - Epoch    6, Batch 1041/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4250, mem  6.78 GB, total_time 0.893s, data 0.0005s, fwd 0.429s, bw 0.402s, opt 0.000s
+[2026-12-06 23:11:33,762][walrus.trainer.training][INFO] - Epoch    6, Batch 1051/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0752, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.410s, bw 0.471s, opt 0.000s
+[2026-12-06 23:11:42,603][walrus.trainer.training][INFO] - Epoch    6, Batch 1061/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6706, mem  6.78 GB, total_time 0.879s, data 0.0006s, fwd 0.410s, bw 0.419s, opt 0.000s
+[2026-12-06 23:11:51,454][walrus.trainer.training][INFO] - Epoch    6, Batch 1071/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4660, mem  6.95 GB, total_time 0.891s, data 0.0006s, fwd 0.409s, bw 0.471s, opt 0.000s
+[2026-12-06 23:12:00,293][walrus.trainer.training][INFO] - Epoch    6, Batch 1081/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4475, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.428s, bw 0.404s, opt 0.000s
+[2026-12-06 23:12:15,362][walrus.trainer.training][INFO] - Epoch    6, Batch 1091/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2937, mem  6.95 GB, total_time 1.511s, data 0.0006s, fwd 0.407s, bw 0.470s, opt 0.000s
+[2026-12-06 23:12:24,351][walrus.trainer.training][INFO] - Epoch    6, Batch 1101/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2133, mem  6.78 GB, total_time 0.894s, data 0.0004s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:12:33,184][walrus.trainer.training][INFO] - Epoch    6, Batch 1111/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.5975, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.474s, opt 0.000s
+[2026-12-06 23:12:42,038][walrus.trainer.training][INFO] - Epoch    6, Batch 1121/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3125, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.411s, bw 0.421s, opt 0.000s
+[2026-12-06 23:12:50,875][walrus.trainer.training][INFO] - Epoch    6, Batch 1131/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5253, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.419s, bw 0.462s, opt 0.000s
+[2026-12-06 23:12:59,714][walrus.trainer.training][INFO] - Epoch    6, Batch 1141/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7248, mem  6.78 GB, total_time 0.878s, data 0.0005s, fwd 0.413s, bw 0.419s, opt 0.000s
+[2026-12-06 23:13:08,553][walrus.trainer.training][INFO] - Epoch    6, Batch 1151/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9159, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.403s, bw 0.475s, opt 0.000s
+[2026-12-06 23:13:23,273][walrus.trainer.training][INFO] - Epoch    6, Batch 1161/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.1538, mem  6.78 GB, total_time 1.465s, data 0.0008s, fwd 0.098s, bw 0.387s, opt 0.000s
+[2026-12-06 23:13:32,210][walrus.trainer.training][INFO] - Epoch    6, Batch 1171/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8168, mem  6.95 GB, total_time 0.901s, data 0.0006s, fwd 0.418s, bw 0.463s, opt 0.000s
+[2026-12-06 23:13:41,053][walrus.trainer.training][INFO] - Epoch    6, Batch 1181/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9665, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:13:49,884][walrus.trainer.training][INFO] - Epoch    6, Batch 1191/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4683, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 23:13:58,732][walrus.trainer.training][INFO] - Epoch    6, Batch 1201/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4340, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.413s, bw 0.419s, opt 0.000s
+[2026-12-06 23:14:07,563][walrus.trainer.training][INFO] - Epoch    6, Batch 1211/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7233, mem  6.95 GB, total_time 0.888s, data 0.0009s, fwd 0.403s, bw 0.474s, opt 0.000s
+[2026-12-06 23:14:16,412][walrus.trainer.training][INFO] - Epoch    6, Batch 1221/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5490, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.414s, bw 0.419s, opt 0.000s
+[2026-12-06 23:14:25,245][walrus.trainer.training][INFO] - Epoch    6, Batch 1231/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0098, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.403s, bw 0.474s, opt 0.000s
+[2026-12-06 23:14:41,775][walrus.trainer.training][INFO] - Epoch    6, Batch 1241/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3011, mem  6.78 GB, total_time 1.643s, data 0.0005s, fwd 0.412s, bw 0.419s, opt 0.000s
+[2026-12-06 23:14:50,685][walrus.trainer.training][INFO] - Epoch    6, Batch 1251/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7677, mem  6.95 GB, total_time 0.901s, data 0.0009s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 23:14:59,532][walrus.trainer.training][INFO] - Epoch    6, Batch 1261/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2900, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.410s, bw 0.421s, opt 0.000s
+[2026-12-06 23:15:08,366][walrus.trainer.training][INFO] - Epoch    6, Batch 1271/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4867, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.408s, bw 0.472s, opt 0.000s
+[2026-12-06 23:15:17,210][walrus.trainer.training][INFO] - Epoch    6, Batch 1281/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4953, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.409s, bw 0.421s, opt 0.000s
+[2026-12-06 23:15:31,737][walrus.trainer.training][INFO] - Epoch    6, Batch 1291/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3959, mem  6.95 GB, total_time 1.458s, data 0.0007s, fwd 0.415s, bw 0.463s, opt 0.000s
+[2026-12-06 23:15:40,604][walrus.trainer.training][INFO] - Epoch    6, Batch 1301/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5669, mem  6.78 GB, total_time 0.881s, data 0.0005s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:15:49,439][walrus.trainer.training][INFO] - Epoch    6, Batch 1311/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4174, mem  6.95 GB, total_time 0.889s, data 0.0008s, fwd 0.403s, bw 0.477s, opt 0.000s
+[2026-12-06 23:15:58,278][walrus.trainer.training][INFO] - Epoch    6, Batch 1321/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8184, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.409s, bw 0.419s, opt 0.000s
+[2026-12-06 23:16:07,106][walrus.trainer.training][INFO] - Epoch    6, Batch 1331/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4085, mem  6.95 GB, total_time 0.888s, data 0.0006s, fwd 0.419s, bw 0.462s, opt 0.000s
+[2026-12-06 23:16:15,951][walrus.trainer.training][INFO] - Epoch    6, Batch 1341/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0860, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.410s, bw 0.420s, opt 0.000s
+[2026-12-06 23:16:24,786][walrus.trainer.training][INFO] - Epoch    6, Batch 1351/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6524, mem  6.95 GB, total_time 0.889s, data 0.0010s, fwd 0.419s, bw 0.462s, opt 0.000s
+[2026-12-06 23:16:39,459][walrus.trainer.training][INFO] - Epoch    6, Batch 1361/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7739, mem  6.78 GB, total_time 1.467s, data 0.0004s, fwd 3.865s, bw 2.816s, opt 0.002s
+[2026-12-06 23:16:48,713][walrus.trainer.training][INFO] - Epoch    6, Batch 1371/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4706, mem  6.95 GB, total_time 0.926s, data 0.0007s, fwd 0.416s, bw 0.464s, opt 0.000s
+[2026-12-06 23:16:57,557][walrus.trainer.training][INFO] - Epoch    6, Batch 1381/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2407, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.414s, bw 0.419s, opt 0.000s
+[2026-12-06 23:17:06,400][walrus.trainer.training][INFO] - Epoch    6, Batch 1391/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5749, mem  6.95 GB, total_time 0.890s, data 0.0009s, fwd 0.404s, bw 0.476s, opt 0.000s
+[2026-12-06 23:17:15,247][walrus.trainer.training][INFO] - Epoch    6, Batch 1401/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5871, mem  6.78 GB, total_time 0.879s, data 0.0004s, fwd 0.429s, bw 0.403s, opt 0.000s
+[2026-12-06 23:17:27,820][walrus.trainer.training][INFO] - Epoch    6, Batch 1411/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0294, mem  6.95 GB, total_time 1.264s, data 0.0025s, fwd 0.413s, bw 0.641s, opt 0.003s
+[2026-12-06 23:17:39,838][walrus.trainer.training][INFO] - Epoch    6, Batch 1421/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4254, mem  6.78 GB, total_time 1.194s, data 0.0005s, fwd 0.415s, bw 0.415s, opt 0.000s
+[2026-12-06 23:17:48,666][walrus.trainer.training][INFO] - Epoch    6, Batch 1431/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4373, mem  6.95 GB, total_time 0.889s, data 0.0009s, fwd 0.418s, bw 0.461s, opt 0.000s
+[2026-12-06 23:17:57,514][walrus.trainer.training][INFO] - Epoch    6, Batch 1441/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6696, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.420s, bw 0.410s, opt 0.000s
+[2026-12-06 23:18:06,355][walrus.trainer.training][INFO] - Epoch    6, Batch 1451/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7360, mem  6.95 GB, total_time 0.889s, data 0.0010s, fwd 0.416s, bw 0.463s, opt 0.000s
+[2026-12-06 23:18:15,196][walrus.trainer.training][INFO] - Epoch    6, Batch 1461/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6846, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.409s, bw 0.421s, opt 0.000s
+[2026-12-06 23:18:24,988][walrus.trainer.training][INFO] - Epoch    6, Batch 1471/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6113, mem  6.95 GB, total_time 1.017s, data 0.0006s, fwd 0.404s, bw 1.715s, opt 0.021s
+[2026-12-06 23:18:41,618][walrus.trainer.training][INFO] - Epoch    6, Batch 1481/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8180, mem  6.78 GB, total_time 1.622s, data 0.0005s, fwd 0.431s, bw 0.401s, opt 0.000s
+[2026-12-06 23:18:50,554][walrus.trainer.training][INFO] - Epoch    6, Batch 1491/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1408, mem  6.95 GB, total_time 0.902s, data 0.0005s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 23:18:59,404][walrus.trainer.training][INFO] - Epoch    6, Batch 1501/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3486, mem  6.78 GB, total_time 0.880s, data 0.0004s, fwd 0.411s, bw 0.420s, opt 0.000s
+[2026-12-06 23:19:08,241][walrus.trainer.training][INFO] - Epoch    6, Batch 1511/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6864, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.404s, bw 0.475s, opt 0.000s
+[2026-12-06 23:19:17,082][walrus.trainer.training][INFO] - Epoch    6, Batch 1521/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6756, mem  6.78 GB, total_time 0.879s, data 0.0006s, fwd 0.406s, bw 0.421s, opt 0.000s
+[2026-12-06 23:19:30,792][walrus.trainer.training][INFO] - Epoch    6, Batch 1531/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0717, mem  6.95 GB, total_time 1.378s, data 0.0301s, fwd 3.531s, bw 0.915s, opt 0.001s
+[2026-12-06 23:19:41,704][walrus.trainer.training][INFO] - Epoch    6, Batch 1541/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9685, mem  6.78 GB, total_time 1.084s, data 0.0008s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:19:50,684][walrus.trainer.training][INFO] - Epoch    6, Batch 1551/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7067, mem  6.95 GB, total_time 0.903s, data 0.0005s, fwd 0.405s, bw 0.476s, opt 0.000s
+[2026-12-06 23:19:59,531][walrus.trainer.training][INFO] - Epoch    6, Batch 1561/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6322, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.414s, bw 0.416s, opt 0.000s
+[2026-12-06 23:20:08,372][walrus.trainer.training][INFO] - Epoch    6, Batch 1571/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8987, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.407s, bw 0.474s, opt 0.000s
+[2026-12-06 23:20:17,230][walrus.trainer.training][INFO] - Epoch    6, Batch 1581/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4768, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.428s, bw 0.406s, opt 0.000s
+[2026-12-06 23:20:26,076][walrus.trainer.training][INFO] - Epoch    6, Batch 1591/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4527, mem  6.95 GB, total_time 0.890s, data 0.0006s, fwd 0.406s, bw 0.475s, opt 0.000s
+[2026-12-06 23:20:42,118][walrus.trainer.training][INFO] - Epoch    6, Batch 1601/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6228, mem  6.78 GB, total_time 1.597s, data 0.0008s, fwd 0.075s, bw 0.405s, opt 0.000s
+[2026-12-06 23:20:51,113][walrus.trainer.training][INFO] - Epoch    6, Batch 1611/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.2263, mem  6.95 GB, total_time 0.906s, data 0.0006s, fwd 0.416s, bw 0.467s, opt 0.000s
+[2026-12-06 23:20:59,966][walrus.trainer.training][INFO] - Epoch    6, Batch 1621/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0641, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.410s, bw 0.418s, opt 0.000s
+[2026-12-06 23:21:08,803][walrus.trainer.training][INFO] - Epoch    6, Batch 1631/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6372, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.420s, bw 0.460s, opt 0.000s
+[2026-12-06 23:21:17,650][walrus.trainer.training][INFO] - Epoch    6, Batch 1641/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9591, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.411s, bw 0.420s, opt 0.000s
+[2026-12-06 23:21:26,494][walrus.trainer.training][INFO] - Epoch    6, Batch 1651/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9981, mem  6.95 GB, total_time 0.890s, data 0.0004s, fwd 0.406s, bw 0.472s, opt 0.000s
+[2026-12-06 23:21:47,131][walrus.trainer.training][INFO] - Epoch    6, Batch 1661/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7251, mem  6.78 GB, total_time 2.058s, data 0.0948s, fwd 1.429s, bw 0.337s, opt 0.000s
+[2026-12-06 23:21:56,154][walrus.trainer.training][INFO] - Epoch    6, Batch 1671/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6708, mem  6.95 GB, total_time 0.908s, data 0.0004s, fwd 0.430s, bw 0.452s, opt 0.000s
+[2026-12-06 23:22:05,006][walrus.trainer.training][INFO] - Epoch    6, Batch 1681/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.4121, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.424s, bw 0.405s, opt 0.000s
+[2026-12-06 23:22:13,838][walrus.trainer.training][INFO] - Epoch    6, Batch 1691/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9145, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.419s, bw 0.461s, opt 0.000s
+[2026-12-06 23:22:22,683][walrus.trainer.training][INFO] - Epoch    6, Batch 1701/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5872, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.408s, bw 0.420s, opt 0.000s
+[2026-12-06 23:22:33,395][walrus.trainer.training][INFO] - Epoch    6, Batch 1711/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5874, mem  6.95 GB, total_time 1.111s, data 0.0005s, fwd 0.403s, bw 2.617s, opt 0.005s
+[2026-12-06 23:23:28,395][walrus.trainer.training][INFO] - Epoch    6, Batch 1721/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6685, mem  6.78 GB, total_time 5.499s, data 0.0008s, fwd 0.076s, bw 5.411s, opt 0.003s
+[2026-12-06 23:24:07,359][walrus.trainer.training][INFO] - Epoch    6, Batch 1731/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3596, mem  6.95 GB, total_time 3.854s, data 0.0784s, fwd 0.356s, bw 0.458s, opt 0.000s
+[2026-12-06 23:24:24,533][walrus.trainer.training][INFO] - Epoch    6, Batch 1741/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.7059, mem  6.78 GB, total_time 1.717s, data 0.0004s, fwd 0.428s, bw 0.406s, opt 0.000s
+[2026-12-06 23:24:33,504][walrus.trainer.training][INFO] - Epoch    6, Batch 1751/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5183, mem  6.95 GB, total_time 0.907s, data 0.0007s, fwd 0.419s, bw 0.462s, opt 0.000s
+[2026-12-06 23:24:42,351][walrus.trainer.training][INFO] - Epoch    6, Batch 1761/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4187, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.426s, bw 0.406s, opt 0.000s
+[2026-12-06 23:24:51,196][walrus.trainer.training][INFO] - Epoch    6, Batch 1771/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0308, mem  6.95 GB, total_time 0.890s, data 0.0005s, fwd 0.420s, bw 0.462s, opt 0.000s
+[2026-12-06 23:25:00,049][walrus.trainer.training][INFO] - Epoch    6, Batch 1781/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5670, mem  6.78 GB, total_time 0.880s, data 0.0005s, fwd 0.433s, bw 0.402s, opt 0.000s
+[2026-12-06 23:25:08,895][walrus.trainer.training][INFO] - Epoch    6, Batch 1791/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3207, mem  6.95 GB, total_time 0.890s, data 0.0006s, fwd 0.417s, bw 0.463s, opt 0.000s
+[2026-12-06 23:25:27,788][walrus.trainer.training][INFO] - Epoch    6, Batch 1801/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2864, mem  6.78 GB, total_time 1.920s, data 0.0029s, fwd 0.086s, bw 1.748s, opt 0.013s
+[2026-12-06 23:26:04,939][walrus.trainer.training][INFO] - Epoch    6, Batch 1811/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1427, mem  6.95 GB, total_time 3.681s, data 0.0909s, fwd 0.710s, bw 0.344s, opt 0.000s
+[2026-12-06 23:26:36,585][walrus.trainer.training][INFO] - Epoch    6, Batch 1821/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1757, mem  6.78 GB, total_time 3.160s, data 0.0270s, fwd 0.158s, bw 0.391s, opt 0.000s
+[2026-12-06 23:27:06,218][walrus.trainer.training][INFO] - Epoch    6, Batch 1831/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5328, mem  6.95 GB, total_time 2.966s, data 0.0520s, fwd 0.360s, bw 0.462s, opt 0.000s
+[2026-12-06 23:27:15,173][walrus.trainer.training][INFO] - Epoch    6, Batch 1841/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2703, mem  6.78 GB, total_time 0.896s, data 0.0004s, fwd 0.412s, bw 0.420s, opt 0.000s
+[2026-12-06 23:27:24,015][walrus.trainer.training][INFO] - Epoch    6, Batch 1851/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.4524, mem  6.95 GB, total_time 0.890s, data 0.0006s, fwd 0.420s, bw 0.462s, opt 0.000s
+[2026-12-06 23:27:32,860][walrus.trainer.training][INFO] - Epoch    6, Batch 1861/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.6827, mem  6.78 GB, total_time 0.879s, data 0.0007s, fwd 0.408s, bw 0.420s, opt 0.000s
+[2026-12-06 23:27:41,694][walrus.trainer.training][INFO] - Epoch    6, Batch 1871/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.3006, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.406s, bw 0.475s, opt 0.000s
+[2026-12-06 23:27:50,547][walrus.trainer.training][INFO] - Epoch    6, Batch 1881/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8746, mem  6.78 GB, total_time 0.880s, data 0.0006s, fwd 0.411s, bw 0.419s, opt 0.000s
+[2026-12-06 23:28:28,749][walrus.trainer.training][INFO] - Epoch    6, Batch 1891/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9012, mem  6.95 GB, total_time 3.821s, data 0.1174s, fwd 0.390s, bw 0.431s, opt 0.000s
+[2026-12-06 23:28:52,445][walrus.trainer.training][INFO] - Epoch    6, Batch 1901/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.3174, mem  6.78 GB, total_time 2.351s, data 0.0610s, fwd 0.182s, bw 0.388s, opt 0.000s
+[2026-12-06 23:29:26,811][walrus.trainer.training][INFO] - Epoch    6, Batch 1911/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.8670, mem  6.95 GB, total_time 3.459s, data 0.0505s, fwd 0.342s, bw 0.462s, opt 0.000s
+[2026-12-06 23:29:35,713][walrus.trainer.training][INFO] - Epoch    6, Batch 1921/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5905, mem  6.78 GB, total_time 0.886s, data 0.0007s, fwd 0.411s, bw 0.420s, opt 0.000s
+[2026-12-06 23:29:44,549][walrus.trainer.training][INFO] - Epoch    6, Batch 1931/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9675, mem  6.95 GB, total_time 0.889s, data 0.0006s, fwd 0.413s, bw 0.470s, opt 0.000s
+[2026-12-06 23:29:53,394][walrus.trainer.training][INFO] - Epoch    6, Batch 1941/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.2245, mem  6.78 GB, total_time 0.879s, data 0.0005s, fwd 0.412s, bw 0.417s, opt 0.000s
+[2026-12-06 23:30:02,233][walrus.trainer.training][INFO] - Epoch    6, Batch 1951/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.5220, mem  6.95 GB, total_time 0.889s, data 0.0005s, fwd 0.405s, bw 0.475s, opt 0.000s
+[2026-12-06 23:30:22,176][walrus.trainer.training][INFO] - Epoch    6, Batch 1961/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.0624, mem  6.78 GB, total_time 1.963s, data 0.0537s, fwd 0.141s, bw 0.380s, opt 0.000s
+[2026-12-06 23:30:47,846][walrus.trainer.training][INFO] - Epoch    6, Batch 1971/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  5.1373, mem  6.95 GB, total_time 2.630s, data 0.1171s, fwd 0.316s, bw 0.558s, opt 0.049s
+[2026-12-06 23:31:18,553][walrus.trainer.training][INFO] - Epoch    6, Batch 1981/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.9729, mem  6.78 GB, total_time 3.033s, data 0.0021s, fwd 0.239s, bw 0.386s, opt 0.000s
+[2026-12-06 23:31:36,499][walrus.trainer.training][INFO] - Epoch    6, Batch 1991/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  4.5816, mem  6.95 GB, total_time 1.800s, data 0.0003s, fwd 0.400s, bw 0.477s, opt 0.000s
+[2026-12-06 23:31:44,482][walrus.trainer.training][INFO] - Epoch 6/6: training loss 22.7292
+[2026-12-06 23:31:46,206][walrus.trainer.training][INFO] - Epoch 6/6: starting valid validation
+[2026-12-06 23:31:46,208][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=False on rank 0
+[2026-12-06 23:31:50,145][walrus.trainer.training][INFO] - valid: planetswe, Batch 1/20, Rank   0: Field-time-averaged VRMSE  0.0075, mem  1.16 GB, total_time 1.535s, model 0.4879s
+[2026-12-06 23:31:50,656][walrus.trainer.training][INFO] - valid: planetswe, Batch 2/20, Rank   0: Field-time-averaged VRMSE  0.0086, mem  1.17 GB, total_time 0.507s, model 0.0844s
+[2026-12-06 23:31:51,160][walrus.trainer.training][INFO] - valid: planetswe, Batch 3/20, Rank   0: Field-time-averaged VRMSE  0.0093, mem  1.17 GB, total_time 0.503s, model 0.0628s
+[2026-12-06 23:31:51,657][walrus.trainer.training][INFO] - valid: planetswe, Batch 4/20, Rank   0: Field-time-averaged VRMSE  0.0083, mem  1.17 GB, total_time 0.496s, model 0.0479s
+[2026-12-06 23:31:52,151][walrus.trainer.training][INFO] - valid: planetswe, Batch 5/20, Rank   0: Field-time-averaged VRMSE  0.0120, mem  1.17 GB, total_time 0.492s, model 0.0472s
+[2026-12-06 23:31:52,646][walrus.trainer.training][INFO] - valid: planetswe, Batch 6/20, Rank   0: Field-time-averaged VRMSE  0.0103, mem  1.17 GB, total_time 0.494s, model 0.0492s
+[2026-12-06 23:31:53,141][walrus.trainer.training][INFO] - valid: planetswe, Batch 7/20, Rank   0: Field-time-averaged VRMSE  0.0132, mem  1.17 GB, total_time 0.493s, model 0.0486s
+[2026-12-06 23:31:53,635][walrus.trainer.training][INFO] - valid: planetswe, Batch 8/20, Rank   0: Field-time-averaged VRMSE  0.0095, mem  1.17 GB, total_time 0.493s, model 0.0486s
+[2026-12-06 23:31:54,818][walrus.trainer.training][INFO] - valid: planetswe, Batch 9/20, Rank   0: Field-time-averaged VRMSE  0.0098, mem  1.17 GB, total_time 1.173s, model 0.4596s
+[2026-12-06 23:31:55,927][walrus.trainer.training][INFO] - valid: planetswe, Batch 10/20, Rank   0: Field-time-averaged VRMSE  0.0079, mem  1.17 GB, total_time 1.041s, model 0.3548s
+[2026-12-06 23:31:57,308][walrus.trainer.training][INFO] - valid: planetswe, Batch 11/20, Rank   0: Field-time-averaged VRMSE  0.0103, mem  1.17 GB, total_time 1.352s, model 1.1133s
+[2026-12-06 23:31:58,355][walrus.trainer.training][INFO] - valid: planetswe, Batch 12/20, Rank   0: Field-time-averaged VRMSE  0.0093, mem  1.17 GB, total_time 1.034s, model 0.1118s
+[2026-12-06 23:31:59,030][walrus.trainer.training][INFO] - valid: planetswe, Batch 13/20, Rank   0: Field-time-averaged VRMSE  0.0101, mem  1.17 GB, total_time 0.667s, model 0.2875s
+[2026-12-06 23:31:59,786][walrus.trainer.training][INFO] - valid: planetswe, Batch 14/20, Rank   0: Field-time-averaged VRMSE  0.0120, mem  1.17 GB, total_time 0.728s, model 0.2733s
+[2026-12-06 23:32:00,560][walrus.trainer.training][INFO] - valid: planetswe, Batch 15/20, Rank   0: Field-time-averaged VRMSE  0.0111, mem  1.17 GB, total_time 0.710s, model 0.4318s
+[2026-12-06 23:32:01,081][walrus.trainer.training][INFO] - valid: planetswe, Batch 16/20, Rank   0: Field-time-averaged VRMSE  0.0088, mem  1.17 GB, total_time 0.519s, model 0.1021s
+[2026-12-06 23:32:01,583][walrus.trainer.training][INFO] - valid: planetswe, Batch 17/20, Rank   0: Field-time-averaged VRMSE  0.0091, mem  1.17 GB, total_time 0.501s, model 0.0657s
+[2026-12-06 23:32:02,080][walrus.trainer.training][INFO] - valid: planetswe, Batch 18/20, Rank   0: Field-time-averaged VRMSE  0.0094, mem  1.17 GB, total_time 0.496s, model 0.0499s
+[2026-12-06 23:32:02,576][walrus.trainer.training][INFO] - valid: planetswe, Batch 19/20, Rank   0: Field-time-averaged VRMSE  0.0072, mem  1.17 GB, total_time 0.495s, model 0.0484s
+[2026-12-06 23:32:03,073][walrus.trainer.training][INFO] - valid: planetswe, Batch 20/20, Rank   0: Field-time-averaged VRMSE  0.0099, mem  1.17 GB, total_time 0.495s, model 0.0488s
+[2026-12-06 23:32:06,792][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/valid_loss_dict_epoch6_rank0.pkl
+[2026-12-06 23:32:06,805][walrus.trainer.training][INFO] - Epoch 6/6: valid loss 0.4243914783000946
+[2026-12-06 23:32:06,942][walrus.trainer.training][INFO] - Epoch 6/6: starting rollout valid validation
+[2026-12-06 23:32:06,943][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=True on rank 0
+[2026-12-06 23:32:31,942][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 1/12, Rank   0: Field-time-averaged VRMSE  0.3245, mem  2.13 GB, total_time 17.265s, model 16.7445s
+[2026-12-06 23:32:33,265][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_valid_batch0_planetswe.mp4'
+[2026-12-06 23:33:00,498][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 2/12, Rank   0: Field-time-averaged VRMSE  0.4412, mem  2.13 GB, total_time 15.707s, model 15.4265s
+[2026-12-06 23:33:01,401][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_valid_batch1_planetswe.mp4'
+[2026-12-06 23:33:27,703][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 3/12, Rank   0: Field-time-averaged VRMSE  0.2367, mem  2.13 GB, total_time 15.689s, model 15.4064s
+[2026-12-06 23:33:43,389][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 4/12, Rank   0: Field-time-averaged VRMSE  0.3455, mem  2.13 GB, total_time 15.684s, model 15.4033s
+[2026-12-06 23:33:59,077][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 5/12, Rank   0: Field-time-averaged VRMSE  0.3852, mem  2.13 GB, total_time 15.686s, model 15.4057s
+[2026-12-06 23:34:14,765][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 6/12, Rank   0: Field-time-averaged VRMSE  0.2999, mem  2.13 GB, total_time 15.686s, model 15.4053s
+[2026-12-06 23:34:30,451][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 7/12, Rank   0: Field-time-averaged VRMSE  0.3443, mem  2.13 GB, total_time 15.684s, model 15.4035s
+[2026-12-06 23:34:46,136][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 8/12, Rank   0: Field-time-averaged VRMSE  0.2836, mem  2.13 GB, total_time 15.684s, model 15.4034s
+[2026-12-06 23:35:01,823][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 9/12, Rank   0: Field-time-averaged VRMSE  0.3236, mem  2.13 GB, total_time 15.685s, model 15.4032s
+[2026-12-06 23:35:17,509][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 10/12, Rank   0: Field-time-averaged VRMSE  0.4563, mem  2.13 GB, total_time 15.685s, model 15.4038s
+[2026-12-06 23:35:33,195][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 11/12, Rank   0: Field-time-averaged VRMSE  0.3136, mem  2.13 GB, total_time 15.684s, model 15.4036s
+[2026-12-06 23:35:48,881][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 12/12, Rank   0: Field-time-averaged VRMSE  0.3718, mem  2.13 GB, total_time 15.684s, model 15.4040s
+[2026-12-06 23:35:55,778][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_valid_batch11_planetswe.mp4'
+output_dir /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_losses/epoch_6_rank0_rollout_valid
+[2026-12-06 23:36:07,671][walrus.trainer.training][INFO] - Wrote out time logs to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_time_logs_epoch6_rank0.pkl
+[2026-12-06 23:36:07,827][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_valid_loss_dict_epoch6_rank0.pkl
+[2026-12-06 23:36:07,867][walrus.trainer.training][INFO] - Epoch 6/6: rollout valid loss 14.666290283203125
+[2026-12-06 23:36:08,119][walrus.trainer.checkpoints][INFO] - Save checkpoint /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+[2026-12-06 23:36:09,832][walrus.trainer.checkpoints][INFO] - Link checkpoint /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/best to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+[2026-12-06 23:36:09,836][walrus.trainer.checkpoints][INFO] - Link checkpoint /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/last to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+[2026-12-06 23:36:09,889][walrus.trainer.training][INFO] - Epoch 6/6: starting test validation
+[2026-12-06 23:36:09,891][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=False on rank 0
+[2026-12-06 23:36:12,061][walrus.trainer.training][INFO] - test: planetswe, Batch 1/20, Rank   0: Field-time-averaged VRMSE  0.0072, mem  1.75 GB, total_time 0.553s, model 0.1407s
+[2026-12-06 23:36:12,568][walrus.trainer.training][INFO] - test: planetswe, Batch 2/20, Rank   0: Field-time-averaged VRMSE  0.0079, mem  1.17 GB, total_time 0.504s, model 0.0834s
+[2026-12-06 23:36:13,072][walrus.trainer.training][INFO] - test: planetswe, Batch 3/20, Rank   0: Field-time-averaged VRMSE  0.0082, mem  1.17 GB, total_time 0.502s, model 0.0549s
+[2026-12-06 23:36:13,571][walrus.trainer.training][INFO] - test: planetswe, Batch 4/20, Rank   0: Field-time-averaged VRMSE  0.0085, mem  1.17 GB, total_time 0.498s, model 0.0507s
+[2026-12-06 23:36:14,068][walrus.trainer.training][INFO] - test: planetswe, Batch 5/20, Rank   0: Field-time-averaged VRMSE  0.0131, mem  1.17 GB, total_time 0.496s, model 0.0514s
+[2026-12-06 23:36:14,567][walrus.trainer.training][INFO] - test: planetswe, Batch 6/20, Rank   0: Field-time-averaged VRMSE  0.0081, mem  1.17 GB, total_time 0.497s, model 0.0492s
+[2026-12-06 23:36:15,061][walrus.trainer.training][INFO] - test: planetswe, Batch 7/20, Rank   0: Field-time-averaged VRMSE  0.0114, mem  1.17 GB, total_time 0.492s, model 0.0480s
+[2026-12-06 23:36:15,558][walrus.trainer.training][INFO] - test: planetswe, Batch 8/20, Rank   0: Field-time-averaged VRMSE  0.0087, mem  1.17 GB, total_time 0.496s, model 0.0497s
+[2026-12-06 23:36:16,052][walrus.trainer.training][INFO] - test: planetswe, Batch 9/20, Rank   0: Field-time-averaged VRMSE  0.0100, mem  1.17 GB, total_time 0.493s, model 0.0495s
+[2026-12-06 23:36:16,555][walrus.trainer.training][INFO] - test: planetswe, Batch 10/20, Rank   0: Field-time-averaged VRMSE  0.0078, mem  1.17 GB, total_time 0.501s, model 0.0483s
+[2026-12-06 23:36:17,050][walrus.trainer.training][INFO] - test: planetswe, Batch 11/20, Rank   0: Field-time-averaged VRMSE  0.0101, mem  1.17 GB, total_time 0.494s, model 0.0484s
+[2026-12-06 23:36:17,545][walrus.trainer.training][INFO] - test: planetswe, Batch 12/20, Rank   0: Field-time-averaged VRMSE  0.0087, mem  1.17 GB, total_time 0.494s, model 0.0478s
+[2026-12-06 23:36:18,043][walrus.trainer.training][INFO] - test: planetswe, Batch 13/20, Rank   0: Field-time-averaged VRMSE  0.0090, mem  1.17 GB, total_time 0.497s, model 0.0470s
+[2026-12-06 23:36:18,538][walrus.trainer.training][INFO] - test: planetswe, Batch 14/20, Rank   0: Field-time-averaged VRMSE  0.0097, mem  1.17 GB, total_time 0.494s, model 0.0478s
+[2026-12-06 23:36:19,033][walrus.trainer.training][INFO] - test: planetswe, Batch 15/20, Rank   0: Field-time-averaged VRMSE  0.0085, mem  1.17 GB, total_time 0.493s, model 0.0471s
+[2026-12-06 23:36:19,525][walrus.trainer.training][INFO] - test: planetswe, Batch 16/20, Rank   0: Field-time-averaged VRMSE  0.0075, mem  1.17 GB, total_time 0.491s, model 0.0460s
+[2026-12-06 23:36:20,024][walrus.trainer.training][INFO] - test: planetswe, Batch 17/20, Rank   0: Field-time-averaged VRMSE  0.0084, mem  1.17 GB, total_time 0.498s, model 0.0467s
+[2026-12-06 23:36:20,521][walrus.trainer.training][INFO] - test: planetswe, Batch 18/20, Rank   0: Field-time-averaged VRMSE  0.0081, mem  1.17 GB, total_time 0.496s, model 0.0475s
+[2026-12-06 23:36:21,018][walrus.trainer.training][INFO] - test: planetswe, Batch 19/20, Rank   0: Field-time-averaged VRMSE  0.0078, mem  1.17 GB, total_time 0.496s, model 0.0492s
+[2026-12-06 23:36:21,511][walrus.trainer.training][INFO] - test: planetswe, Batch 20/20, Rank   0: Field-time-averaged VRMSE  0.0089, mem  1.17 GB, total_time 0.492s, model 0.0459s
+[2026-12-06 23:36:22,975][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/test_loss_dict_epoch6_rank0.pkl
+[2026-12-06 23:36:22,984][walrus.trainer.training][INFO] - Epoch 6/6: test loss 0.42019516229629517
+[2026-12-06 23:36:22,990][walrus.trainer.training][INFO] - Epoch 6/6: starting rollout test validation
+[2026-12-06 23:36:22,991][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=True on rank 0
+[2026-12-06 23:36:42,321][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 1/12, Rank   0: Field-time-averaged VRMSE  0.2991, mem  2.13 GB, total_time 15.693s, model 15.4148s
+[2026-12-06 23:36:43,174][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_test_batch0_planetswe.mp4'
+[2026-12-06 23:37:09,223][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 2/12, Rank   0: Field-time-averaged VRMSE  0.3527, mem  2.13 GB, total_time 15.695s, model 15.4137s
+[2026-12-06 23:37:10,071][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_test_batch1_planetswe.mp4'
+[2026-12-06 23:37:35,716][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 3/12, Rank   0: Field-time-averaged VRMSE  0.2695, mem  2.13 GB, total_time 15.685s, model 15.4029s
+[2026-12-06 23:37:51,398][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 4/12, Rank   0: Field-time-averaged VRMSE  0.3131, mem  2.13 GB, total_time 15.680s, model 15.3980s
+[2026-12-06 23:38:07,082][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 5/12, Rank   0: Field-time-averaged VRMSE  0.3607, mem  2.13 GB, total_time 15.683s, model 15.3989s
+[2026-12-06 23:38:22,765][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 6/12, Rank   0: Field-time-averaged VRMSE  0.3235, mem  2.13 GB, total_time 15.681s, model 15.3998s
+[2026-12-06 23:38:38,448][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 7/12, Rank   0: Field-time-averaged VRMSE  0.3607, mem  2.13 GB, total_time 15.681s, model 15.3990s
+[2026-12-06 23:38:54,130][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 8/12, Rank   0: Field-time-averaged VRMSE  0.2845, mem  2.13 GB, total_time 15.681s, model 15.3992s
+[2026-12-06 23:39:09,814][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 9/12, Rank   0: Field-time-averaged VRMSE  0.3096, mem  2.13 GB, total_time 15.682s, model 15.4007s
+[2026-12-06 23:39:25,497][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 10/12, Rank   0: Field-time-averaged VRMSE  0.3696, mem  2.13 GB, total_time 15.681s, model 15.3995s
+[2026-12-06 23:39:41,182][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 11/12, Rank   0: Field-time-averaged VRMSE  0.2949, mem  2.13 GB, total_time 15.684s, model 15.4001s
+[2026-12-06 23:39:56,866][walrus.trainer.training][INFO] - rollout_test: planetswe, Batch 12/12, Rank   0: Field-time-averaged VRMSE  0.3700, mem  2.13 GB, total_time 15.682s, model 15.3992s
+[2026-12-06 23:40:01,282][matplotlib.animation][INFO] - MovieWriter._run: running command: ffmpeg -f rawvideo -vcodec rawvideo -s 465x261 -pix_fmt rgba -framerate 8 -loglevel error -i pipe: -vcodec libx264 -b 2000k -pix_fmt yuv420p -preset ultrafast -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -y '/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_video/epoch6_rank0_rollout_test_batch11_planetswe.mp4'
+output_dir /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/rollout_losses/epoch_6_rank0_rollout_test
+[2026-12-06 23:40:12,410][walrus.trainer.training][INFO] - Wrote out time logs to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_test_time_logs_epoch6_rank0.pkl
+[2026-12-06 23:40:12,567][walrus.trainer.training][INFO] - Wrote out loss dict to /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/loss_dicts/rollout_test_loss_dict_epoch6_rank0.pkl
+[2026-12-06 23:40:12,577][walrus.trainer.training][INFO] - Epoch 6/6: rollout test loss 13.909122467041016
+wandb: 
+wandb: Run history:
+wandb:              avg_backward_time ▁█
+wandb:          avg_data_loading_time ▁█
+wandb:               avg_forward_time ▁█
+wandb:             avg_optimizer_time ▁█
+wandb:              avg_time_per_step ▁█
+wandb: cumulative_decoder_proj1_flops ▁█
+wandb: cumulative_decoder_proj2_flops ▁█
+wandb: cumulative_encoder_proj1_flops ▁█
+wandb: cumulative_encoder_proj2_flops ▁█
+wandb:               cumulative_flops ▁█
+wandb:                         +1,719 ...
+wandb: 
+wandb: Run summary:
+wandb:              avg_backward_time 0.49829
+wandb:          avg_data_loading_time 0.00857
+wandb:               avg_forward_time 0.56052
+wandb:             avg_optimizer_time 0.01652
+wandb:              avg_time_per_step 1.08391
+wandb: cumulative_decoder_proj1_flops 2630935904256000.0
+wandb: cumulative_decoder_proj2_flops 516190371840000.0
+wandb: cumulative_encoder_proj1_flops 1016497963008000.0
+wandb: cumulative_encoder_proj2_flops 2630935904256000.0
+wandb:               cumulative_flops 2.7457123516416e+16
+wandb:                         +1,719 ...
+wandb: 
+wandb: You can sync this run to the cloud by running:
+wandb: wandb sync /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261206_221639-fn44jcur
+wandb: Find logs at: /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261206_221639-fn44jcur/logs
