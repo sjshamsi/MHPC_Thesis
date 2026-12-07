@@ -114,3 +114,12 @@
 - The 505-step evals had `video_validation=False`, so no videos of the long rollouts (my choice, to keep the jobs short). Added `diagnostics/make_long_videos.py` and `make_long_videos.sh`: they call the_well's `make_video` (the same function Walrus uses, size multiplier 0.4) on the saved dumps, CPU only. A 20-frame test took about 10 s. Submitted jobs 19589869–71 (regular1) for trajectories 0, 1 and 11 of A, D and G, the ones shown in the training videos. Output: `u1_eval_*_r500*/0/viz/planetswe/rollout_video/epochep6_r500_batch<j>_planetswe.mp4`.
 - Video jobs 19589869–71 done (7–13 min each): 9 videos of 505 frames, 32 s, about 7 MB each. Looking at frame 300: A's velocity_y prediction is saturated stripes, its height and velocity_x look plausible; D's three fields look plausible.
 - Per-field check (RESULTS.md §4.1): A's divergence is only in velocity_y; height and velocity_x match D and G throughout. velocity_x VRMSE is about 1 for all runs and persistence after step 65.
+
+## 2026-12-07: 40-epoch runs of A, D and G
+
+- Agreed with the user: retrain A, D and G for 40 epochs with the PT9 learning-rate schedule; capped rollout validation not too often; at the end, full validation of chosen checkpoints to 150–200 steps with videos on.
+- New `train_long.sh` (copy of `train_variant.sh`). Changes: schedule stepped once per epoch (`lr_scheduler_per_step=False`) with 10 warm-up and 10 cool-down epochs, as in PT9; checkpoints every 5 epochs; videos off during training; `skip_spectral_metrics=True`; `gradient_log_level=1`; 12 h job limit; exits at once if the run's `step_<epochs>` checkpoint already exists. Rollout validation every 5 epochs (as PT9; a pass costs 2–3 min), one-step every 2. `drop_path` stays 0.
+- Schedule over 40 epochs (fraction of the peak, computed with the scheduler class): epoch 1: 0.10, 10: 0.91, 11: 1.00, 16: 0.82, 30: 0.55, 36: 0.16, 40: 0.05; mean 0.55. PT9's 100-epoch run: mean 0.42, 0.024 at epoch 100.
+- Hydra config checked with `--cfg job` for D and A before submitting.
+- Submitted as dependency chains (`afterany`) on gpu2, each link resuming from `last`: D 19591911–13 (3 links), G 19591914–16 (3), A 19591917–21 (5). Expected about 20 h for D, 24–30 h for G, 27–50 h for A; roughly 70–100 GPU-h in all. Spare links exit within seconds.
+- Run names `u1_<variant>_s<sigma>_e40`.
