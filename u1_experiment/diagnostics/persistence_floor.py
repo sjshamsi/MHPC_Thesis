@@ -2,7 +2,7 @@
 
 Matches Walrus's validation (walrus/data/multidatamodule.py, stride 1):
 - short validation: random one-step windows; the predictor copies the last input frame;
-- rollout validation: one trajectory per validation file, inputs t = 0..5, targets t = 6..65,
+- rollout validation: one trajectory per validation file, inputs t = 0..5, targets t = 6..70 (65 steps),
   the predictor copies frame 5 for every target. Scores are averaged in the same step bins
   as the loss dicts (0:1, 1:2, 2:8, 8:22, 22:64 and all).
 
@@ -22,7 +22,9 @@ import h5py
 import numpy as np
 
 N_INPUT = 6
-ROLLOUT_STEPS = 60
+# Walrus rolls out max_rollout_steps + (n_input - 1) = 60 + 5 = 65 steps for a causal model
+# (walrus/trainer/training.py:574).
+ROLLOUT_STEPS = 65
 BINS = [("0:1", 0, 1), ("1:2", 1, 2), ("2:8", 2, 8), ("8:22", 8, 22), ("22:64", 22, 64)]
 FIELDS = ["height", "velocity_0", "velocity_1"]
 
@@ -93,6 +95,21 @@ def bin_scores(per_step_by_file):
     return result
 
 
+def per_step_means(per_step_by_file):
+    """Mean over files of each field's score at each rollout step (lists of length ROLLOUT_STEPS)."""
+    result = {}
+    for name in FIELDS + ["full"]:
+        result[name] = []
+    for k in range(ROLLOUT_STEPS):
+        score_list = []
+        for per_step in per_step_by_file:
+            score_list.append(per_step[k])
+        means = mean_scores(score_list)
+        for name in FIELDS + ["full"]:
+            result[name].append(means[name])
+    return result
+
+
 def main():
     folder = sys.argv[1]
     output = sys.argv[2]
@@ -107,6 +124,7 @@ def main():
     for path in paths:
         per_step_by_file.append(rollout_scores(path))
     results["rollout"] = bin_scores(per_step_by_file)
+    results["rollout_per_step"] = per_step_means(per_step_by_file)
     with open(output, "w") as handle:
         json.dump(results, handle, indent=2)
     print(json.dumps(results, indent=2))

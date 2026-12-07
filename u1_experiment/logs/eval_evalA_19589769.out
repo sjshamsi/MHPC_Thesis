@@ -1,0 +1,727 @@
+cn11-08
+name, memory.total [MiB]
+Tesla P100-PCIE-16GB, 16384 MiB
+Tesla P100-PCIE-16GB, 16384 MiB
+variant A, sigma_w 1.0, checkpoint epoch 6, rollout steps 500
+checkpoint: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+variant overrides: model/processor/space_mixing=full_spatial_attention
+[2026-12-07 03:10:31,253][walrus.utils.experiment_utils][INFO] - No override experiment folder detected. Using default experiment folder /scratch/sshamsi/u1_logs/u1_eval_A_s1.0_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0
+[2026-12-07 03:10:31,279][walrus.utils.experiment_utils][INFO] - Combining current field_index_map_override with previous config.
+[2026-12-07 03:10:31,283][walrus][INFO] - Run experiment u1_eval_A_s1.0_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+[2026-12-07 03:10:31,295][walrus][INFO] - Configuration:
+data_workers: 8
+name: u1_eval_A_s1.0_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+finetune: false
+automatic_setup: true
+seed: 0
+trainer:
+  _target_: walrus.trainer.Trainer
+  max_epoch: 6
+  val_frequency: 2
+  rollout_val_frequency: 5
+  short_validation_length: 20
+  max_rollout_steps: 500
+  num_time_intervals: 5
+  enable_amp: false
+  loss_fn:
+    _target_: the_well.benchmark.metrics.MAE
+  formatter:
+    _target_: hydra.utils.get_class
+    path: walrus.data.well_to_multi_transformer.ChannelsFirstWithTimeFormatter
+  revin:
+    _target_: walrus.trainer.normalization_strat.SamplewiseRevNormalization
+    _partial_: true
+  prediction_type: delta
+  grad_acc_steps: 4
+  image_validation: true
+  video_validation: false
+  gradient_log_level: 0
+  clip_gradient: 10
+  log_interval: 10
+  loss_multiplier: 100.0
+  lr_scheduler_per_step: true
+  validation_suite:
+  - _target_: the_well.benchmark.metrics.NRMSE
+  - _target_: the_well.benchmark.metrics.VRMSE
+  - _target_: the_well.benchmark.metrics.binned_spectral_mse
+  - _target_: the_well.benchmark.metrics.PearsonR
+  batch_aggregation_fns:
+  - torch.mean
+  - torch.median
+  - torch.std
+  debug_mode: false
+  validation_mode_loops:
+  - rollout_valid
+  dump_prediction_to_disk: true
+  num_detailed_logs: 13
+optimizer:
+  _target_: torch.optim.AdamW
+  weight_decay: 0.0001
+  eps: 1.0e-10
+  lr: 0.0002
+lr_scheduler:
+  _target_: walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+  warmup_epochs: 1
+  cooldown_epochs: 1
+  warmup_lr_factor: 0.1
+  cooldown_lr_factor: 0.001
+model:
+  encoder:
+    _partial_: true
+    _target_: walrus.models.encoders.vstride_encoder.SpaceBagAdaptiveDVstrideEncoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    kernel_scales_seq:
+    - - 2
+      - 2
+    - - 4
+      - 2
+    - - 4
+      - 4
+    - - 8
+      - 4
+    variable_downsample: true
+    variable_deterministic_ds: true
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  decoder:
+    _partial_: true
+    _target_: walrus.models.decoders.vstride_decoder.AdaptiveDVstrideDecoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  processor:
+    space_mixing:
+      _partial_: true
+      _target_: walrus.models.spatial_blocks.full_attention.FullAttention
+      num_heads: 16
+      mlp_dim: 768
+    time_mixing:
+      _partial_: true
+      _target_: walrus.models.temporal_blocks.axial_time_attention.AxialTimeAttention
+      num_heads: 16
+      bias_type: rel
+    channel_mixing:
+      _partial_: true
+      _target_: torch.nn.Identity
+    _partial_: true
+    _target_: walrus.models.spatiotemporal_blocks.space_time_split.SpaceTimeSplitBlock
+  norm_layer:
+    _partial_: true
+    _target_: walrus.models.shared_utils.normalization.RMSGroupNorm
+  _target_: walrus.models.IsotropicModel
+  hidden_dim: 512
+  projection_dim: 48
+  intermediate_dim: 352
+  processor_blocks: 6
+  drop_path: 0.0
+  groups: 16
+  max_d: 3
+  causal_in_time: true
+  include_d:
+  - 2
+  - 3
+  override_dimensionality: 3
+  jitter_patches: true
+  gradient_checkpointing_freq: 0
+  use_periodic_fixed_jitter: true
+  input_field_drop: 0.0
+data:
+  field_index_map_override:
+    closed_boundary: 0
+    open_boundary: 1
+    bias_correction: 2
+    pressure: 3
+    velocity_x: 4
+    velocity_y: 5
+    velocity_z: 6
+    zeros_like_density: 7
+    speed_of_sound: 8
+    concentration: 9
+    D_xx: 10
+    D_xy: 11
+    D_xz: 12
+    D_yx: 13
+    D_yy: 14
+    D_yz: 15
+    D_zx: 16
+    D_zy: 17
+    D_zz: 18
+    E_xx: 19
+    E_xy: 20
+    E_xz: 21
+    E_yx: 22
+    E_yy: 23
+    E_yz: 24
+    E_zx: 25
+    E_zy: 26
+    E_zz: 27
+    density: 28
+    energy: 29
+    velocity_r: 30
+    velocity_theta: 31
+    velocity_phi: 32
+    momentum_x: 33
+    momentum_y: 34
+    momentum_z: 35
+    pressure_re: 36
+    pressure_im: 37
+    mask: 38
+    magnetic_field_x: 39
+    magnetic_field_y: 40
+    magnetic_field_z: 41
+    A: 42
+    B: 43
+    height: 44
+    internal_energy: 45
+    temperature: 46
+    electron_fraction: 47
+    entropy: 48
+    magnetic_field_log_r: 49
+    magnetic_field_theta: 50
+    magnetic_field_phi: 51
+    velocity_log_r: 52
+    buoyancy: 53
+    tracer: 54
+    log10_density: 55
+    log10_temperature: 56
+    c_zz: 57
+    C_xx: 58
+    C_xy: 59
+    C_xz: 60
+    C_yx: 61
+    C_yy: 62
+    C_yz: 63
+    C_zx: 64
+    C_zy: 65
+    C_zz: 66
+  well_base_path: /scratch/sshamsi/the_well/datasets/
+  wandb_data_name: planetswe
+  module_parameters:
+    _target_: walrus.data.MixedWellDataModule
+    batch_size: 2
+    n_steps_input: 6
+    n_steps_output: 1
+    min_dt_stride: 1
+    max_dt_stride: 5
+    max_samples: 2000
+    well_dataset_info:
+      planetswe:
+        include_filters: []
+        exclude_filters: []
+    max_rollout_steps: 505
+auto_resume: true
+folder_override: ''
+checkpoint_override: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+config_override: ''
+validation_mode: true
+frozen_components:
+- model
+distribution:
+  distribution_type: local
+  local_size: null
+logger:
+  wandb: true
+  wandb_project_name: u1-symmetry-experiment
+checkpoint:
+  _target_: walrus.trainer.checkpoints.CheckPointer
+  save_dir: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+  load_checkpoint_path: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+  coalesced_checkpoint_path: null
+  save_best: true
+  checkpoint_frequency: 20
+  align_fields: true
+  load_chkpt_after_finetuning_expansion: false
+  prioritize_resume: false
+finetuning_mods: {}
+experiment_dir: /scratch/sshamsi/u1_logs
+
+wandb: Tracking run with wandb version 0.28.0
+wandb: W&B syncing is set to `offline` in this directory. Run `wandb online` or set WANDB_MODE=online to enable cloud syncing.
+wandb: Run data is saved locally in /scratch/sshamsi/u1_logs/wandb/wandb/offline-run-20261207_031031-pwsp030u
+wandb: View this run in the terminal with `wandb leet`
+[2026-12-07 03:10:33,409][walrus][INFO] - Instantiate datamodule planetswe
+[2026-12-07 03:10:34,240][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_maze dataset
+[2026-12-07 03:10:34,243][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_inclusions dataset
+[2026-12-07 03:10:34,244][walrus.data.multidataset][WARNING] - Failed to load acoustic_scattering_discontinuous dataset
+[2026-12-07 03:10:34,245][walrus.data.multidataset][WARNING] - Failed to load active_matter dataset
+[2026-12-07 03:10:34,247][walrus.data.multidataset][WARNING] - Failed to load convective_envelope_rsg dataset
+[2026-12-07 03:10:34,248][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_openBC dataset
+[2026-12-07 03:10:34,250][walrus.data.multidataset][WARNING] - Failed to load euler_multi_quadrants_periodicBC dataset
+[2026-12-07 03:10:34,251][walrus.data.multidataset][WARNING] - Failed to load helmholtz_staircase dataset
+[2026-12-07 03:10:34,252][walrus.data.multidataset][WARNING] - Failed to load MHD_64 dataset
+[2026-12-07 03:10:34,254][walrus.data.multidataset][WARNING] - Failed to load MHD_256 dataset
+[2026-12-07 03:10:34,255][walrus.data.multidataset][WARNING] - Failed to load gray_scott_reaction_diffusion dataset
+[2026-12-07 03:10:34,896][walrus.data.multidataset][WARNING] - Failed to load post_neutron_star_merger dataset
+[2026-12-07 03:10:34,897][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard dataset
+[2026-12-07 03:10:34,898][walrus.data.multidataset][WARNING] - Failed to load rayleigh_benard_uniform dataset
+[2026-12-07 03:10:34,900][walrus.data.multidataset][WARNING] - Failed to load rayleigh_taylor_instability dataset
+[2026-12-07 03:10:34,901][walrus.data.multidataset][WARNING] - Failed to load shear_flow dataset
+[2026-12-07 03:10:34,902][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_64 dataset
+[2026-12-07 03:10:34,903][walrus.data.multidataset][WARNING] - Failed to load supernova_explosion_128 dataset
+[2026-12-07 03:10:34,904][walrus.data.multidataset][WARNING] - Failed to load turbulence_gravity_cooling dataset
+[2026-12-07 03:10:34,983][walrus.data.multidataset][WARNING] - Failed to load turbulent_radiative_layer_3D dataset
+[2026-12-07 03:10:34,984][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability dataset
+[2026-12-07 03:10:34,986][walrus.data.multidataset][WARNING] - Failed to load viscoelastic_instability_v2 dataset
+[2026-12-07 03:10:35,661][walrus][INFO] - Instantiate model walrus.models.IsotropicModel
+/home/sshamsi/Walrus_Side/walrus_u1/walrus/models/temporal_blocks/axial_time_attention.py:38: FutureWarning: `nn.init.kaiming_uniform` is now deprecated in favor of `nn.init.kaiming_uniform_`.
+  init.kaiming_uniform(
+===========================================================================
+Layer (type:depth-idx)                             Param #
+===========================================================================
+IsotropicModel                                     1
+├─FixedPatchJittererBoundaryPad: 1-1               --
+├─ModuleDict: 1-2                                  --
+│    └─SpaceBagAdaptiveDVstrideEncoder: 2-1        --
+│    │    └─Conv3d: 3-1                            12,075,008
+│    │    └─RMSGroupNorm: 3-2                      352
+│    │    └─SiLU: 3-3                              --
+│    │    └─Conv3d: 3-4                            11,534,336
+│    │    └─RMSGroupNorm: 3-5                      512
+├─ModuleList: 1-3                                  --
+│    └─SpaceTimeSplitBlock: 2-2                    --
+│    │    └─FullAttention: 3-6                     --
+│    │    │    └─RMSGroupNorm: 4-1                 512
+│    │    │    └─Linear: 4-2                       1,181,952
+│    │    │    └─SwiGLU: 4-3                       --
+│    │    │    └─Linear: 4-4                       197,120
+│    │    │    └─Linear: 4-5                       262,144
+│    │    │    └─LayerNorm: 4-6                    64
+│    │    │    └─LayerNorm: 4-7                    64
+│    │    │    └─RotaryEmbedding: 4-8              --
+│    │    │    └─Identity: 4-9                     --
+│    │    └─AxialTimeAttention: 3-7                --
+│    │    │    └─RMSGroupNorm: 4-10                512
+│    │    │    └─Conv3d: 4-11                      787,968
+│    │    │    └─Conv3d: 4-12                      262,656
+│    │    │    └─LayerNorm: 4-13                   64
+│    │    │    └─LayerNorm: 4-14                   64
+│    │    │    └─RelativePositionBias: 4-15        --
+│    │    │    │    └─Embedding: 5-1               512
+│    │    │    └─Identity: 4-16                    --
+│    │    └─Identity: 3-8                          --
+│    └─SpaceTimeSplitBlock: 2-3                    --
+│    │    └─FullAttention: 3-9                     --
+│    │    │    └─RMSGroupNorm: 4-17                512
+│    │    │    └─Linear: 4-18                      1,181,952
+│    │    │    └─SwiGLU: 4-19                      --
+│    │    │    └─Linear: 4-20                      197,120
+│    │    │    └─Linear: 4-21                      262,144
+│    │    │    └─LayerNorm: 4-22                   64
+│    │    │    └─LayerNorm: 4-23                   64
+│    │    │    └─RotaryEmbedding: 4-24             --
+│    │    │    └─Identity: 4-25                    --
+│    │    └─AxialTimeAttention: 3-10               --
+│    │    │    └─RMSGroupNorm: 4-26                512
+│    │    │    └─Conv3d: 4-27                      787,968
+│    │    │    └─Conv3d: 4-28                      262,656
+│    │    │    └─LayerNorm: 4-29                   64
+│    │    │    └─LayerNorm: 4-30                   64
+│    │    │    └─RelativePositionBias: 4-31        --
+│    │    │    │    └─Embedding: 5-2               512
+│    │    │    └─Identity: 4-32                    --
+│    │    └─Identity: 3-11                         --
+│    └─SpaceTimeSplitBlock: 2-4                    --
+│    │    └─FullAttention: 3-12                    --
+│    │    │    └─RMSGroupNorm: 4-33                512
+│    │    │    └─Linear: 4-34                      1,181,952
+│    │    │    └─SwiGLU: 4-35                      --
+│    │    │    └─Linear: 4-36                      197,120
+│    │    │    └─Linear: 4-37                      262,144
+│    │    │    └─LayerNorm: 4-38                   64
+│    │    │    └─LayerNorm: 4-39                   64
+│    │    │    └─RotaryEmbedding: 4-40             --
+│    │    │    └─Identity: 4-41                    --
+│    │    └─AxialTimeAttention: 3-13               --
+│    │    │    └─RMSGroupNorm: 4-42                512
+│    │    │    └─Conv3d: 4-43                      787,968
+│    │    │    └─Conv3d: 4-44                      262,656
+│    │    │    └─LayerNorm: 4-45                   64
+│    │    │    └─LayerNorm: 4-46                   64
+│    │    │    └─RelativePositionBias: 4-47        --
+│    │    │    │    └─Embedding: 5-3               512
+│    │    │    └─Identity: 4-48                    --
+│    │    └─Identity: 3-14                         --
+│    └─SpaceTimeSplitBlock: 2-5                    --
+│    │    └─FullAttention: 3-15                    --
+│    │    │    └─RMSGroupNorm: 4-49                512
+│    │    │    └─Linear: 4-50                      1,181,952
+│    │    │    └─SwiGLU: 4-51                      --
+│    │    │    └─Linear: 4-52                      197,120
+│    │    │    └─Linear: 4-53                      262,144
+│    │    │    └─LayerNorm: 4-54                   64
+│    │    │    └─LayerNorm: 4-55                   64
+│    │    │    └─RotaryEmbedding: 4-56             --
+│    │    │    └─Identity: 4-57                    --
+│    │    └─AxialTimeAttention: 3-16               --
+│    │    │    └─RMSGroupNorm: 4-58                512
+│    │    │    └─Conv3d: 4-59                      787,968
+│    │    │    └─Conv3d: 4-60                      262,656
+│    │    │    └─LayerNorm: 4-61                   64
+│    │    │    └─LayerNorm: 4-62                   64
+│    │    │    └─RelativePositionBias: 4-63        --
+│    │    │    │    └─Embedding: 5-4               512
+│    │    │    └─Identity: 4-64                    --
+│    │    └─Identity: 3-17                         --
+│    └─SpaceTimeSplitBlock: 2-6                    --
+│    │    └─FullAttention: 3-18                    --
+│    │    │    └─RMSGroupNorm: 4-65                512
+│    │    │    └─Linear: 4-66                      1,181,952
+│    │    │    └─SwiGLU: 4-67                      --
+│    │    │    └─Linear: 4-68                      197,120
+│    │    │    └─Linear: 4-69                      262,144
+│    │    │    └─LayerNorm: 4-70                   64
+│    │    │    └─LayerNorm: 4-71                   64
+│    │    │    └─RotaryEmbedding: 4-72             --
+│    │    │    └─Identity: 4-73                    --
+│    │    └─AxialTimeAttention: 3-19               --
+│    │    │    └─RMSGroupNorm: 4-74                512
+│    │    │    └─Conv3d: 4-75                      787,968
+│    │    │    └─Conv3d: 4-76                      262,656
+│    │    │    └─LayerNorm: 4-77                   64
+│    │    │    └─LayerNorm: 4-78                   64
+│    │    │    └─RelativePositionBias: 4-79        --
+│    │    │    │    └─Embedding: 5-5               512
+│    │    │    └─Identity: 4-80                    --
+│    │    └─Identity: 3-20                         --
+│    └─SpaceTimeSplitBlock: 2-7                    --
+│    │    └─FullAttention: 3-21                    --
+│    │    │    └─RMSGroupNorm: 4-81                512
+│    │    │    └─Linear: 4-82                      1,181,952
+│    │    │    └─SwiGLU: 4-83                      --
+│    │    │    └─Linear: 4-84                      197,120
+│    │    │    └─Linear: 4-85                      262,144
+│    │    │    └─LayerNorm: 4-86                   64
+│    │    │    └─LayerNorm: 4-87                   64
+│    │    │    └─RotaryEmbedding: 4-88             --
+│    │    │    └─Identity: 4-89                    --
+│    │    └─AxialTimeAttention: 3-22               --
+│    │    │    └─RMSGroupNorm: 4-90                512
+│    │    │    └─Conv3d: 4-91                      787,968
+│    │    │    └─Conv3d: 4-92                      262,656
+│    │    │    └─LayerNorm: 4-93                   64
+│    │    │    └─LayerNorm: 4-94                   64
+│    │    │    └─RelativePositionBias: 4-95        --
+│    │    │    │    └─Embedding: 5-6               512
+│    │    │    └─Identity: 4-96                    --
+│    │    └─Identity: 3-23                         --
+├─ModuleDict: 1-4                                  --
+│    └─AdaptiveDVstrideDecoder: 2-8                --
+│    │    └─ConvTranspose3d: 3-24                  11,534,336
+│    │    └─RMSGroupNorm: 3-25                     352
+│    │    └─SiLU: 3-26                             --
+│    │    └─ConvTranspose3d: 3-27                  12,075,075
+===========================================================================
+Total params: 63,381,764
+Trainable params: 63,381,764
+Non-trainable params: 0
+===========================================================================
+[2026-12-07 03:10:38,561][walrus][INFO] - Assigning distribution strategy: local
+[2026-12-07 03:10:39,808][walrus][INFO] - Instantiate optimizer torch.optim.AdamW
+[2026-12-07 03:10:39,811][walrus][INFO] - Instantiate checkpointer walrus.trainer.checkpoints.CheckPointer
+[2026-12-07 03:10:39,815][walrus.trainer.checkpoints][INFO] - Source checkpoint path set to: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+[2026-12-07 03:10:39,815][walrus.trainer.checkpoints][INFO] - Checkpointing to /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+[2026-12-07 03:10:39,816][walrus][INFO] - Resume from checkpoint /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+/home/sshamsi/Walrus_Side/walrus_u1/walrus/trainer/checkpoints.py:206: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  state_dict = torch.load(
+[2026-12-07 03:10:40,328][walrus][INFO] - Resume from epoch 6 with validation loss 0.23953643441200256
+[2026-12-07 03:10:40,329][walrus][INFO] - Instantiate learning rate scheduler walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+[2026-12-07 03:10:40,346][walrus][INFO] - Final configuration:
+data_workers: 8
+name: u1_eval_A_s1.0_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002
+finetune: false
+automatic_setup: true
+seed: 0
+trainer:
+  _target_: walrus.trainer.Trainer
+  max_epoch: 6
+  val_frequency: 2
+  rollout_val_frequency: 5
+  short_validation_length: 20
+  max_rollout_steps: 500
+  num_time_intervals: 5
+  enable_amp: false
+  loss_fn:
+    _target_: the_well.benchmark.metrics.MAE
+  formatter:
+    _target_: hydra.utils.get_class
+    path: walrus.data.well_to_multi_transformer.ChannelsFirstWithTimeFormatter
+  revin:
+    _target_: walrus.trainer.normalization_strat.SamplewiseRevNormalization
+    _partial_: true
+  prediction_type: delta
+  grad_acc_steps: 4
+  image_validation: true
+  video_validation: false
+  gradient_log_level: 0
+  clip_gradient: 10
+  log_interval: 10
+  loss_multiplier: 100.0
+  lr_scheduler_per_step: true
+  validation_suite:
+  - _target_: the_well.benchmark.metrics.NRMSE
+  - _target_: the_well.benchmark.metrics.VRMSE
+  - _target_: the_well.benchmark.metrics.binned_spectral_mse
+  - _target_: the_well.benchmark.metrics.PearsonR
+  batch_aggregation_fns:
+  - torch.mean
+  - torch.median
+  - torch.std
+  debug_mode: false
+  validation_mode_loops:
+  - rollout_valid
+  dump_prediction_to_disk: true
+  num_detailed_logs: 13
+optimizer:
+  _target_: torch.optim.AdamW
+  weight_decay: 0.0001
+  eps: 1.0e-10
+  lr: 0.0002
+lr_scheduler:
+  _target_: walrus.optim.schedulers.InverseSqrtLinearWarmupSqrtCooldown
+  warmup_epochs: 1
+  cooldown_epochs: 1
+  warmup_lr_factor: 0.1
+  cooldown_lr_factor: 0.001
+model:
+  encoder:
+    _partial_: true
+    _target_: walrus.models.encoders.vstride_encoder.SpaceBagAdaptiveDVstrideEncoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    kernel_scales_seq:
+    - - 2
+      - 2
+    - - 4
+      - 2
+    - - 4
+      - 4
+    - - 8
+      - 4
+    variable_downsample: true
+    variable_deterministic_ds: true
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  decoder:
+    _partial_: true
+    _target_: walrus.models.decoders.vstride_decoder.AdaptiveDVstrideDecoder
+    learned_pad: true
+    base_kernel_size1d:
+    - - 4
+      - 4
+    base_kernel_size2d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    base_kernel_size3d:
+    - - 8
+      - 4
+    - - 8
+      - 4
+    - - 8
+      - 4
+    groups: 12
+    activation:
+      _partial_: true
+      _target_: torch.nn.SiLU
+  processor:
+    space_mixing:
+      _partial_: true
+      _target_: walrus.models.spatial_blocks.full_attention.FullAttention
+      num_heads: 16
+      mlp_dim: 768
+    time_mixing:
+      _partial_: true
+      _target_: walrus.models.temporal_blocks.axial_time_attention.AxialTimeAttention
+      num_heads: 16
+      bias_type: rel
+    channel_mixing:
+      _partial_: true
+      _target_: torch.nn.Identity
+    _partial_: true
+    _target_: walrus.models.spatiotemporal_blocks.space_time_split.SpaceTimeSplitBlock
+  norm_layer:
+    _partial_: true
+    _target_: walrus.models.shared_utils.normalization.RMSGroupNorm
+  _target_: walrus.models.IsotropicModel
+  hidden_dim: 512
+  projection_dim: 48
+  intermediate_dim: 352
+  processor_blocks: 6
+  drop_path: 0.0
+  groups: 16
+  max_d: 3
+  causal_in_time: true
+  include_d:
+  - 2
+  - 3
+  override_dimensionality: 3
+  jitter_patches: true
+  gradient_checkpointing_freq: 0
+  use_periodic_fixed_jitter: true
+  input_field_drop: 0.0
+data:
+  field_index_map_override:
+    closed_boundary: 0
+    open_boundary: 1
+    bias_correction: 2
+    pressure: 3
+    velocity_x: 4
+    velocity_y: 5
+    velocity_z: 6
+    zeros_like_density: 7
+    speed_of_sound: 8
+    concentration: 9
+    D_xx: 10
+    D_xy: 11
+    D_xz: 12
+    D_yx: 13
+    D_yy: 14
+    D_yz: 15
+    D_zx: 16
+    D_zy: 17
+    D_zz: 18
+    E_xx: 19
+    E_xy: 20
+    E_xz: 21
+    E_yx: 22
+    E_yy: 23
+    E_yz: 24
+    E_zx: 25
+    E_zy: 26
+    E_zz: 27
+    density: 28
+    energy: 29
+    velocity_r: 30
+    velocity_theta: 31
+    velocity_phi: 32
+    momentum_x: 33
+    momentum_y: 34
+    momentum_z: 35
+    pressure_re: 36
+    pressure_im: 37
+    mask: 38
+    magnetic_field_x: 39
+    magnetic_field_y: 40
+    magnetic_field_z: 41
+    A: 42
+    B: 43
+    height: 44
+    internal_energy: 45
+    temperature: 46
+    electron_fraction: 47
+    entropy: 48
+    magnetic_field_log_r: 49
+    magnetic_field_theta: 50
+    magnetic_field_phi: 51
+    velocity_log_r: 52
+    buoyancy: 53
+    tracer: 54
+    log10_density: 55
+    log10_temperature: 56
+    c_zz: 57
+    C_xx: 58
+    C_xy: 59
+    C_xz: 60
+    C_yx: 61
+    C_yy: 62
+    C_yz: 63
+    C_zx: 64
+    C_zy: 65
+    C_zz: 66
+  well_base_path: /scratch/sshamsi/the_well/datasets/
+  wandb_data_name: planetswe
+  module_parameters:
+    _target_: walrus.data.MixedWellDataModule
+    batch_size: 2
+    n_steps_input: 6
+    n_steps_output: 1
+    min_dt_stride: 1
+    max_dt_stride: 5
+    max_samples: 2000
+    well_dataset_info:
+      planetswe:
+        include_filters: []
+        exclude_filters: []
+    max_rollout_steps: 505
+auto_resume: true
+folder_override: ''
+checkpoint_override: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+config_override: ''
+validation_mode: true
+frozen_components:
+- model
+distribution:
+  distribution_type: local
+  local_size: null
+logger:
+  wandb: true
+  wandb_project_name: u1-symmetry-experiment
+checkpoint:
+  _target_: walrus.trainer.checkpoints.CheckPointer
+  save_dir: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints
+  load_checkpoint_path: /scratch/sshamsi/u1_logs/u1_A_s1.0_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+  coalesced_checkpoint_path: null
+  save_best: true
+  checkpoint_frequency: 20
+  align_fields: true
+  load_chkpt_after_finetuning_expansion: false
+  prioritize_resume: false
+finetuning_mods: {}
+experiment_dir: /scratch/sshamsi/u1_logs
+
+[2026-12-07 03:10:40,346][walrus][INFO] - Instantiate trainer walrus.trainer.Trainer
+[2026-12-07 03:10:40,381][walrus.trainer.training][INFO] - Epoch 7/6: starting rollout valid validation
+[2026-12-07 03:10:40,382][walrus.trainer.training][INFO] - Validating dataset planetswe with full_trajectory_mode=True on rank 0
+[2026-12-07 03:12:31,596][walrus.trainer.training][INFO] - rollout_valid: planetswe, Batch 1/12, Rank   0: Field-time-averaged VRMSE 1296295552.0000, mem 11.82 GB, total_time 85.375s, model 83.1404s
+[2026-12-07 03:12:35,280][walrus.trainer.training][INFO] - Wrote out npy dumps to /scratch/sshamsi/u1_logs/u1_eval_A_s1.0_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/viz/planetswe/full_trajectory_dumps

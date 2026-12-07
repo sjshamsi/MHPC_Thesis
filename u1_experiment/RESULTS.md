@@ -114,16 +114,17 @@ Margin rule (PLAN.md §8.4): meant to be fixed before looking at results, but se
 - D trains. Without norms, residuals or layer-scale it learns a one-step map about 3 times better than persistence, stably, and keeps improving to the last epoch.
 - G is ahead of D throughout, by a steady 5–6% in both training loss and one-step VRMSE (epoch 6: $0.0092$ against $0.0097$). G has twice D's processor parameters (EXPLAINED.md §1.4). So there is no evidence here that the symmetry helps training at this depth, and no clear evidence that it hurts.
 - A is far ahead at one step: $0.0052$, 46% below D.
+- None of the runs had converged, and the learning rate was the likely limit. With `lr_scheduler_per_step=True`, the schedule's offset (128) counts optimiser steps, so the rate fell from $2 \times 10^{-4}$ at the end of epoch 1 to $1.36 \times 10^{-5}$ (6.8% of the peak) at the end of epoch 2 and $5.6 \times 10^{-6}$ (2.8%) at the end of epoch 5. The training loss still fell 2.5% in epoch 6, and the one-step VRMSE 3–7% between epochs 4 and 6. Details and charts: `notebooks/short_runs_train_more.ipynb`.
 
 ---
 
 ## 4. Q3: rollouts (exploratory)
 
-Walrus's rollout validation at epochs 5 and 6: 60 steps from $t = 6$, one trajectory per validation file (12), stride 1. Full-field VRMSE by step bin, mean over the 12 trajectories (std over trajectories in brackets):
+Walrus's rollout validation at epochs 5 and 6: 65 steps from $t = 6$ (`max_rollout_steps` 60 plus the 5 extra context steps Walrus adds for a causal model, `training.py:574`), one trajectory per validation file (12), stride 1. Full-field VRMSE by step bin, mean over the 12 trajectories (std over trajectories in brackets):
 
-| | Epoch | step 1 | step 2 | steps 3–8 | steps 9–22 | steps 23–60 | all 60 |
+| | Epoch | step 1 | step 2 | steps 3–8 | steps 9–22 | steps 23–64 | all 65 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| persistence | | 0.028 | 0.055 | 0.145 | 0.355 | 0.620 | 0.491 |
+| persistence | | 0.028 | 0.055 | 0.145 | 0.355 | 0.628 | 0.508 |
 | A | 5 | 0.006 | 0.011 | 0.032 | 0.109 | 0.430 (0.095) | 0.316 (0.066) |
 | A | 6 | 0.006 | 0.011 | 0.030 | 0.106 | 0.453 (0.100) | 0.330 (0.069) |
 | D | 5 | 0.010 | 0.019 | 0.052 | 0.153 | 0.473 (0.080) | 0.354 (0.060) |
@@ -131,7 +132,7 @@ Walrus's rollout validation at epochs 5 and 6: 60 steps from $t = 6$, one trajec
 | G | 5 | 0.010 | 0.018 | 0.048 | 0.138 | 0.435 (0.078) | 0.326 (0.059) |
 | G | 6 | 0.010 | 0.018 | 0.046 | 0.132 | 0.420 (0.080) | 0.314 (0.060) |
 
-By field, all 60 steps, epoch 6:
+By field, all 65 steps, epoch 6:
 
 | | height | velocity $\theta$ | velocity $\phi$ |
 | --- | --- | --- | --- |
@@ -140,9 +141,23 @@ By field, all 60 steps, epoch 6:
 | G | 0.163 | 0.513 | 0.266 |
 
 Observations:
-- All three stay below persistence over all 60 steps.
-- A's one-step lead disappears with horizon. A's error is about half of D's and G's up to step 8, similar to them by steps 9–22, and over steps 23–60 it is between G and D (A 0.453, D 0.460, G 0.420). A also got worse there from epoch 5 to 6 (0.430 to 0.453), while D and G improved.
+- All three stay below persistence over all 65 steps.
+- A's one-step lead disappears with horizon. A's error is about half of D's and G's up to step 8, similar to them by steps 9–22, and over steps 23–64 it is between G and D (A 0.453, D 0.460, G 0.420). A also got worse there from epoch 5 to 6 (0.430 to 0.453), while D and G improved.
 - G has the lowest long-horizon error of the three at epoch 6; D is the highest, mainly through velocity $\theta$.
+Paired comparison, epoch 6:
+- Source: the per-batch lines `rollout_valid: planetswe, Batch j/12 ... Field-time-averaged VRMSE` in the epoch-6 logs (19588660, 19588574, 19588661). Each batch is one trajectory, and the value is its full-field VRMSE averaged over the 65 steps; their means reproduce the "all 65" column above (A 0.330, D 0.344, G 0.314).
+- The validation sampler is seeded (`RandomSampler`, seed 0), so batch $j$ is the same trajectory in every run. The per-trajectory errors of D and G correlate at 0.93, which confirms the alignment.
+- Paired differences over the 12 trajectories (difference of means, standard deviation of the differences, $t = ar d / (s_d/\sqrt{12})$):
+
+| Pair | Mean difference | sd | $t$ | First is worse in |
+| --- | --- | --- | --- | --- |
+| D − G | +0.030 | 0.023 | +4.6 | 12 / 12 |
+| A − G | +0.016 | 0.056 | +1.0 | 7 / 12 |
+| D − A | +0.014 | 0.053 | +0.9 | 6 / 12 |
+
+- So G's rollouts are better than D's on every trajectory, a robust result even allowing for the 12 trajectories coming from only 4 initial conditions (a sign test gives $2 \times 2^{-12} \approx 5 \times 10^{-4}$). A cannot be distinguished from either.
+- The parameter-count caveat still applies: G has twice D's processor parameters.
+
 - Caveats:
-  - Only 12 trajectories from 4 validation initial conditions, so the samples are correlated; the spread between trajectories (std 0.08–0.10 over steps 23–60) is about twice the gaps between the models, and the standard error of a mean is about $0.08/\sqrt{12} \approx 0.02$–$0.03$. The ranking at long horizon is not established; a paired per-trajectory comparison and longer rollouts are needed.
+  - Only 12 trajectories from 4 validation initial conditions, so the samples are correlated; the spread between trajectories (std 0.08–0.10 over steps 23–64) is about twice the gaps between the models, and the standard error of a mean is about $0.08/\sqrt{12} \approx 0.02$–$0.03$. Unpaired, the gaps look within noise; the paired comparison above shows the D-against-G gap is not.
   - Not yet done: longer rollouts, the unstable count, spectra, phase and amplitude errors, and the order parameter during rollouts (PLAN.md §8.5).

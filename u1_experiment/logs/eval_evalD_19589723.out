@@ -1,0 +1,39 @@
+cn11-10
+name, memory.total [MiB]
+Tesla P100-PCIE-16GB, 16384 MiB
+Tesla P100-PCIE-16GB, 16384 MiB
+variant D, sigma_w 1.33, checkpoint epoch 6, rollout steps 500
+checkpoint: /scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6
+variant overrides: model/processor/space_mixing=u1_full_attention model/processor/time_mixing=u1_axial_time_attention model.processor.space_mixing.weights=u1 model.processor.space_mixing.block_input=radial_tanh model.processor.space_mixing.ff_activation=radial_tanh model.processor.space_mixing.qk_norm=head_rms model.processor.space_mixing.use_residual=False model.processor.space_mixing.use_layer_scale=False model.processor.space_mixing.init_sigma_w=1.33 model.processor.time_mixing.weights=u1 model.processor.time_mixing.block_input=radial_tanh model.processor.time_mixing.qk_norm=head_rms model.processor.time_mixing.use_residual=False model.processor.time_mixing.use_layer_scale=False model.processor.time_mixing.init_sigma_w=1.33 
+Error executing job with overrides: ['distribution=local', 'model=isotropic_model', 'trainer=defaults', 'server=local', 'data=Leonardo_planetswe', 'data.well_base_path=/scratch/sshamsi/the_well/datasets/', 'data/field_index_map_override=full_well_field_index', 'optimizer=adam', 'optimizer.lr=2.e-4', 'trainer.enable_amp=False', 'trainer.grad_acc_steps=4', 'trainer.clip_gradient=10', 'trainer.prediction_type=delta', 'data.module_parameters.batch_size=2', 'data.module_parameters.n_steps_input=6', 'data.module_parameters.n_steps_output=1', 'data.module_parameters.min_dt_stride=1', 'data.module_parameters.max_dt_stride=5', 'data.module_parameters.max_samples=2000', 'model.projection_dim=48', 'model.intermediate_dim=352', 'model.groups=16', 'model.override_dimensionality=3', 'model.drop_path=0.0', 'model.processor.space_mixing.num_heads=16', 'model.processor.time_mixing.num_heads=16', 'model.causal_in_time=True', 'model.jitter_patches=True', '++model.use_periodic_fixed_jitter=True', '++model.input_field_drop=0.0', 'lr_scheduler=inv_sqrt_w_sqrt_ramps', 'lr_scheduler.warmup_epochs=1', 'lr_scheduler.cooldown_epochs=1', 'trainer.lr_scheduler_per_step=True', 'trainer.max_rollout_steps=500', '++trainer.debug_mode=False', '++trainer.validation_mode_loops=[rollout_valid]', '++trainer.dump_prediction_to_disk=True', '++trainer.num_detailed_logs=13', 'trainer.video_validation=False', '++validation_mode=True', 'seed=0', 'checkpoint=defaults', "checkpoint.load_checkpoint_path='/scratch/sshamsi/u1_logs/u1_D_s1.33_e6-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002/0/checkpoints/step_6'", 'experiment=defaults', 'finetuning_mods=defaults', '++experiment_dir=/scratch/sshamsi/u1_logs', 'model.hidden_dim=512', 'model.processor_blocks=6', 'model.processor.space_mixing.mlp_dim=768', 'model.gradient_checkpointing_freq=0', 'model/processor/space_mixing=u1_full_attention', 'model/processor/time_mixing=u1_axial_time_attention', 'model.processor.space_mixing.weights=u1', 'model.processor.space_mixing.block_input=radial_tanh', 'model.processor.space_mixing.ff_activation=radial_tanh', 'model.processor.space_mixing.qk_norm=head_rms', 'model.processor.space_mixing.use_residual=False', 'model.processor.space_mixing.use_layer_scale=False', 'model.processor.space_mixing.init_sigma_w=1.33', 'model.processor.time_mixing.weights=u1', 'model.processor.time_mixing.block_input=radial_tanh', 'model.processor.time_mixing.qk_norm=head_rms', 'model.processor.time_mixing.use_residual=False', 'model.processor.time_mixing.use_layer_scale=False', 'model.processor.time_mixing.init_sigma_w=1.33', 'name=u1_eval_D_s1.33_ep6_r500', 'logger=wandb', 'logger.wandb_project_name=u1-symmetry-experiment', 'trainer.max_epoch=6', 'data_workers=8']
+Traceback (most recent call last):
+  File "/home/sshamsi/Walrus_Side/walrus_u1/walrus/train.py", line 479, in <module>
+    main()
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/main.py", line 94, in decorated_main
+    _run_hydra(
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/utils.py", line 394, in _run_hydra
+    _run_app(
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/utils.py", line 457, in _run_app
+    run_and_report(
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/utils.py", line 223, in run_and_report
+    raise ex
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/utils.py", line 220, in run_and_report
+    return func()
+           ^^^^^^
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/utils.py", line 458, in <lambda>
+    lambda: hydra.run(
+            ^^^^^^^^^^
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/_internal/hydra.py", line 132, in run
+    _ = ret.return_value
+        ^^^^^^^^^^^^^^^^
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/core/utils.py", line 263, in return_value
+    raise self._return_value
+  File "/home/sshamsi/sw/envs/walrus_u1/lib/python3.11/site-packages/hydra/core/utils.py", line 189, in run_job
+    ret.return_value = task_function(task_cfg)
+                       ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sshamsi/Walrus_Side/walrus_u1/walrus/train.py", line 435, in main
+    ) = configure_experiment(cfg, rank, is_distributed)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sshamsi/Walrus_Side/walrus_u1/walrus/utils/experiment_utils.py", line 219, in configure_experiment
+    raise ValueError(
+ValueError: Validation mode enabled but no previous runs found in /scratch/sshamsi/u1_logs/u1_eval_D_s1.33_ep6_r500-plane-delta-Isotr[Space-Adapt-]-AdamW-0.0002.

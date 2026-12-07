@@ -404,7 +404,7 @@ Per block at hidden size 512, feed-forward width 768 and 16 heads of 32 channels
 ### 8.4 Q3: rollouts (exploratory)
 
 - Walrus's rollout validation:
-  - 60 autoregressive steps from $t = 6$, one trajectory per validation file;
+  - 65 autoregressive steps from $t = 6$ (`max_rollout_steps` 60 plus the 5 extra context steps Walrus adds for a causal model), one trajectory per validation file;
   - VRMSE by step, against the persistence rollout $\hat u_{t_0 + k} = u_{t_0}$.
 - Later:
   - longer rollouts from chosen checkpoints;
@@ -436,16 +436,16 @@ Per block at hidden size 512, feed-forward width 768 and 16 heads of 32 channels
 
 One-step validation VRMSE (full field) at epoch 6, against persistence at 0.028:
 
-| Run | VRMSE | Ratio to persistence | 60-step rollout, steps 23–60 |
+| Run | VRMSE | Ratio to persistence | 65-step rollout, steps 23–64 |
 | --- | --- | --- | --- |
-| persistence | 0.0283 | 1 | 0.620 |
+| persistence | 0.0283 | 1 | 0.628 |
 | A | 0.0052 | 0.18 | 0.453 |
 | D | 0.0097 | 0.34 | 0.460 |
 | G | 0.0092 | 0.33 | 0.420 |
 
 - D trains stably without norms, residuals or layer-scale, about 3 times better than persistence.
 - G is 5–6% ahead of D at every epoch, in both training loss and one-step VRMSE. With twice the parameters, this is not evidence against the symmetry, but not evidence for it either.
-- A is far ahead at one step, but its lead disappears over a 60-step rollout. Over steps 23–60, G is lowest and D highest, but the gaps (0.04) are smaller than the spread between the 12 validation trajectories (std about 0.08–0.10).
+- A is far ahead at one step, but its lead disappears over a 65-step rollout. Over steps 23–64, G is lowest and D highest. G beats D on all 12 validation trajectories (paired $t = 4.6$); A cannot be distinguished from either.
 - The resumes after the crash and time limits were exact: D's replayed epoch 5 gave training loss 23.3228, identical to the crashed run's.
 
 ### 9.3 Next
