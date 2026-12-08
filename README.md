@@ -17,10 +17,9 @@
 
 ## About this fork
 
-This is a fork of [PolymathicAI/walrus](https://github.com/PolymathicAI/walrus), made for an
-MHPC thesis on how Walrus's performance scales with its architecture. Everything below this
-section is the upstream README. The fork's changes to upstream (see the compare view against
-commit `73f2cf6`):
+This is a fork of [PolymathicAI/walrus](https://github.com/PolymathicAI/walrus), made for my
+MHPC thesis on Walrus's performance scales with its architecture. Everything below this
+section is the upstream README.
 
 - FLOP and token accounting (`walrus/utils/flops.py`, `FlopAccountant` in
   `walrus/trainer/training.py`): each epoch logs training FLOPs (forward + backward, with
