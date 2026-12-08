@@ -6281,3 +6281,19 @@ output_dir /scratch/sshamsi/u1_logs/u1_G_s1.33_e40-plane-delta-Isotr[Space-Adapt
 	 Data: planetswe                       , loss  2.9284, mem  7.02 GB, total_time 1.093s, data 0.0006s, fwd 0.458s, bw 0.418s, opt 0.000s
 [2026-12-08 14:04:53,592][walrus.trainer.training][INFO] - Epoch   22, Batch 421/2000, Rank   0, SyncStep: False:
 	 Data: planetswe                       , loss  3.3845, mem  6.81 GB, total_time 0.892s, data 0.0004s, fwd 0.475s, bw 0.396s, opt 0.000s
+[2026-12-08 14:05:02,412][walrus.trainer.training][INFO] - Epoch   22, Batch 431/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.2754, mem  7.02 GB, total_time 0.883s, data 0.0005s, fwd 0.460s, bw 0.421s, opt 0.000s
+[2026-12-08 14:05:11,242][walrus.trainer.training][INFO] - Epoch   22, Batch 441/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  2.7793, mem  6.81 GB, total_time 0.882s, data 0.0004s, fwd 0.461s, bw 0.407s, opt 0.000s
+[2026-12-08 14:05:20,064][walrus.trainer.training][INFO] - Epoch   22, Batch 451/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.2095, mem  7.02 GB, total_time 0.883s, data 0.0009s, fwd 0.459s, bw 0.419s, opt 0.000s
+[2026-12-08 14:05:28,895][walrus.trainer.training][INFO] - Epoch   22, Batch 461/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.2251, mem  6.81 GB, total_time 0.882s, data 0.0006s, fwd 0.466s, bw 0.403s, opt 0.000s
+[2026-12-08 14:05:37,714][walrus.trainer.training][INFO] - Epoch   22, Batch 471/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.2633, mem  7.02 GB, total_time 0.883s, data 0.0005s, fwd 0.473s, bw 0.408s, opt 0.000s
+[2026-12-08 14:05:46,553][walrus.trainer.training][INFO] - Epoch   22, Batch 481/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.1688, mem  6.81 GB, total_time 0.883s, data 0.0007s, fwd 0.476s, bw 0.395s, opt 0.000s
+[2026-12-08 14:05:55,366][walrus.trainer.training][INFO] - Epoch   22, Batch 491/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.2999, mem  7.02 GB, total_time 0.882s, data 0.0005s, fwd 0.458s, bw 0.417s, opt 0.000s
+[2026-12-08 14:06:04,197][walrus.trainer.training][INFO] - Epoch   22, Batch 501/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.0505, mem  6.81 GB, total_time 0.882s, data 0.0004s, fwd 0.463s, bw 0.406s, opt 0.000s
