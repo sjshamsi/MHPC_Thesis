@@ -1,6 +1,6 @@
 # A U(1)-symmetric processor for Walrus: aims, theory, variants and strategy
 
-Working summary, 2026-12-06. Numbers and their sources are in `RESULTS.md`, the day-by-day record in `LOG.md`, a plainer walkthrough in `EXPLAINED.md`, and the longer design notes in `OVERVIEW.md`.
+Working summary, written 2026-12-06, updated 2026-12-08. Numbers and their sources are in `RESULTS.md`, the day-by-day record in `LOG.md`, a plainer walkthrough in `EXPLAINED.md`, the longer design notes in `OVERVIEW.md`, and charts of the short runs in `notebooks/short_runs_train_more.ipynb` (kernel `walrus_u1`).
 
 Contents:
 1. What we are doing and why
@@ -394,6 +394,7 @@ Per block at hidden size 512, feed-forward width 768 and 16 heads of 32 channels
 
 - A, D and G for 6 epochs each.
 - Warm-up and cool-down are shortened to one epoch each (500 optimiser steps), so the runs reach the full learning rate.
+- What actually happened to the learning rate (found afterwards, §9.3): it reached the peak, but then collapsed within one epoch, so epochs 2–6 trained at 3–7% of it.
 - Recorded: training loss, one-step validation VRMSE, NaN or Inf events, and step time.
 - For a field $u$ with prediction $\hat u$,
   $$\mathrm{VRMSE} = \sqrt{\frac{\langle (\hat u - u)^2 \rangle_{\text{space}}}{\mathrm{Var}_{\text{space}}(u) + 10^{-7}}},$$
@@ -406,12 +407,26 @@ Per block at hidden size 512, feed-forward width 768 and 16 heads of 32 channels
 - Walrus's rollout validation:
   - 65 autoregressive steps from $t = 6$ (`max_rollout_steps` 60 plus the 5 extra context steps Walrus adds for a causal model), one trajectory per validation file;
   - VRMSE by step, against the persistence rollout $\hat u_{t_0 + k} = u_{t_0}$.
-- Later:
-  - longer rollouts from chosen checkpoints;
+- Done since (§9.4):
+  - 505-step rollouts from the epoch-6 checkpoints, with per-trajectory, per-step and per-field VRMSE (`diagnostics/rollout_analysis.py`);
   - the count of unstable rollouts ($\mathrm{VRMSE} \ge 1$);
+  - videos of the long rollouts (`diagnostics/make_long_videos.py`).
+- Still to do:
   - spectra along longitude, to measure blurring;
   - phase and amplitude errors per wavenumber;
   - the order parameter during the rollout.
+
+### 8.5 Longer training (running)
+
+- A, D and G for 40 epochs (`train_long.sh`), started 2026-12-07.
+- Same as §8.3 except the learning-rate schedule, checkpointing and logging, which now follow the PT9 runs:
+  - the schedule steps once per epoch, with 10 warm-up and 10 cool-down epochs;
+  - checkpoints every 5 epochs;
+  - one-step validation every 2 epochs, capped rollout validation (65 steps) every 5;
+  - no videos during training; gradient norms logged.
+- Over 40 epochs, the learning rate as a fraction of the peak (computed with the scheduler class) is 0.10 at epoch 1, 1.00 at epoch 11, 0.82 at 16, 0.55 at 30, 0.16 at 36 and 0.05 at 40. Its mean over the run is 0.55.
+- `drop_path` stays at 0 for all variants (PT9 uses 0.05).
+- At the end: chosen checkpoints rolled out for about 200 steps with videos on (`eval_rollout.sh`).
 
 ---
 
@@ -448,13 +463,51 @@ One-step validation VRMSE (full field) at epoch 6, against persistence at 0.028:
 - A is far ahead at one step, but its lead disappears over a 65-step rollout. Over steps 23–64, G is lowest and D highest. G beats D on all 12 validation trajectories (paired $t = 4.6$); A cannot be distinguished from either.
 - The resumes after the crash and time limits were exact: D's replayed epoch 5 gave training loss 23.3228, identical to the crashed run's.
 
-### 9.3 Next
+### 9.3 The learning rate in the short runs collapsed
 
-- A paired per-trajectory rollout comparison, and longer rollouts from the epoch-6 checkpoints.
-- If D trails G:
-  - run E, to see whether a residual fixes token collapse;
-  - run deeper D and G, to see whether the gap opens with depth as the theory predicts.
-- B and C, to separate "no stabilisers" from "symmetry" and to price the constraint.
+- The schedule is
+  $$\eta(s) \propto \frac{1}{1 + \sqrt{s + 128} - \sqrt{128}}$$
+  after warm-up, with $s$ counting scheduler steps since the warm-up ended.
+- With one scheduler step per optimiser step, the warm-up and cool-down lengths are multiplied by the 500 steps per epoch, but the offset 128 is not. The rate halves when $\sqrt{s + 128} = 1 + \sqrt{128}$, that is after
+  $$s = (1 + \sqrt{128})^2 - 128 = 1 + 2\sqrt{128} \approx 24 \text{ steps}.$$
+- So the rate fell from $2 \times 10^{-4}$ at the end of epoch 1 to $1.36 \times 10^{-5}$ (6.8%) by the end of epoch 2, and to $5.6 \times 10^{-6}$ (2.8%) by the end of epoch 5.
+- The runs had not converged: the training loss still fell 2.5% in epoch 6, and the one-step VRMSE 3–7% between epochs 4 and 6.
+- With one scheduler step per epoch, as in PT9, the same formula takes about 24 epochs to halve the rate. That is the set-up of §8.5.
+- The comparisons in §9.2 still stand as comparisons at equal (small) training, but the absolute numbers are not converged ones.
+
+### 9.4 Long rollouts from the epoch-6 checkpoints
+
+- The 12 validation trajectories rolled out for $500 + 5 = 505$ steps. Median full-field VRMSE over the 12:
+
+| Step | 10 | 65 | 100 | 200 | 505 |
+| --- | --- | --- | --- | --- | --- |
+| persistence | 0.24 | 0.68 | 0.71 | 0.72 | 0.81 |
+| A | 0.055 | 0.74 | 1.49 | 124 | $6 \times 10^8$ |
+| D | 0.081 | 0.60 | 0.72 | 0.75 | 0.83 |
+| G | 0.077 | 0.58 | 0.73 | 0.74 | 0.81 |
+
+- A is best for the first few steps, then diverges on all 12 trajectories. Its full-field VRMSE first reaches 1 at steps 64–119, and the median then grows by a factor of about 160 per 100 steps.
+- The divergence is in one field only. At step 300 A's medians are 0.49 for height, 1.06 for velocity_x and $5.9 \times 10^4$ for velocity_y. Its height and velocity_x stay as good as D's and G's for all 505 steps. The videos show velocity_y breaking into saturated stripes from about step 90.
+- D and G stay bounded. From about step 100 they level off near 0.78 (median over steps 101–505), just above persistence (0.75). So they are no better than copying the last frame by then, but they do not blow up.
+- velocity_x is near 1 for every model and for persistence from step 65 on, so counts of "VRMSE ≥ 1" on the full field partly reflect that field.
+- G's lead over D, paired by trajectory: $t = 4.5$ over steps 1–65 (12 of 12), 2.0 over steps 66–200 (9 of 12), 1.6 over steps 201–505 (9 of 12). It fades once both models sit near persistence.
+- The boundedness is shared by D and G, so it does not come from the U(1) symmetry. The likely cause is that both have a radial tanh at the input of every sub-block and no residual, so each block's output is bounded whatever its input. Variant B (Walrus weights, no norms or residuals) or E (D plus a residual) would test this.
+- Caveat: these are under-trained models (§9.3); A's divergence may not survive proper training.
+
+### 9.5 The 40-epoch runs so far
+
+- Status on the morning of 2026-12-08: A at epoch 5, D at epoch 6, G at epoch 5. No errors.
+- Epoch 1 took 32–35 minutes for all three, but later epochs have taken 40–120 minutes (D's epoch 6: about 2 h). The likely cause is contention on `/scratch`, as in the short runs. At that pace each run needs about 60 h, longer than the job chains submitted.
+- Gradients are clipped (at norm 10) on about 97% of optimiser steps in epoch 1, with mean norms around 200–250. So the size of each update is set by the clip, not the learning rate. This is the first run with gradient logging; whether PT9 shows the same is not yet checked.
+- The training losses are not comparable to the short runs' epoch by epoch, because the schedules differ.
+
+### 9.6 Next
+
+- Let the 40-epoch runs finish, then roll out chosen checkpoints for about 200 steps with videos, and repeat the comparisons of §9.2 and §9.4.
+- Variant B or E (6 epochs is enough), to see whether D and G's long-rollout stability comes from dropping the residual path.
+- If D still trails G after proper training, deeper D and G, to see whether the gap opens with depth as the theory predicts.
+- C, to price the symmetry constraint at equal parameter count.
+- Longitude spectra and phase and amplitude errors from the saved rollouts.
 
 ---
 

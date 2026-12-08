@@ -123,3 +123,5 @@
 - Hydra config checked with `--cfg job` for D and A before submitting.
 - Submitted as dependency chains (`afterany`) on gpu2, each link resuming from `last`: D 19591911–13 (3 links), G 19591914–16 (3), A 19591917–21 (5). Expected about 20 h for D, 24–30 h for G, 27–50 h for A; roughly 70–100 GPU-h in all. Spare links exit within seconds.
 - Run names `u1_<variant>_s<sigma>_e40`.
+- 2026-12-08: SUMMARY.md updated (header, §8.3 note, §8.4, new §8.5 on the 40-epoch runs, new §9.3 LR collapse, §9.4 long rollouts with per-field result, §9.5 40-epoch status, §9.6 next).
+- 40-epoch runs at about 01:00: A epoch 5, D epoch 6, G epoch 5. Epochs 1–2 took 32–43 min, epochs 3–6 took 80–117 min (likely `/scratch` contention). At about 90 min per epoch a run needs about 60 h, more than the D and G chains (3 × 12 h) cover. Epoch-5 capped rollout loss: A 17.5, D 15.8, G 15.8.
