@@ -2577,3 +2577,7 @@ output_dir /scratch/sshamsi/u1_logs/u1_D_s1.33_e40-plane-delta-Isotr[Space-Adapt
 	 Data: planetswe                       , loss  3.4301, mem  6.78 GB, total_time 4.226s, data 0.0371s, fwd 0.170s, bw 0.368s, opt 0.000s
 [2026-12-08 14:05:30,161][walrus.trainer.training][INFO] - Epoch   14, Batch 771/2000, Rank   0, SyncStep: False:
 	 Data: planetswe                       , loss  3.3961, mem  6.95 GB, total_time 3.516s, data 0.1765s, fwd 0.802s, bw 1.711s, opt 0.017s
+[2026-12-08 14:06:14,720][walrus.trainer.training][INFO] - Epoch   14, Batch 781/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.5749, mem  6.78 GB, total_time 4.419s, data 0.0432s, fwd 0.202s, bw 0.368s, opt 0.000s
+[2026-12-08 14:06:55,258][walrus.trainer.training][INFO] - Epoch   14, Batch 791/2000, Rank   0, SyncStep: False:
+	 Data: planetswe                       , loss  3.4561, mem  6.95 GB, total_time 4.091s, data 0.0983s, fwd 1.269s, bw 2.914s, opt 0.008s
