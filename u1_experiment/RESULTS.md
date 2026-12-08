@@ -207,3 +207,30 @@ By field (median over the 12 trajectories, at steps 65 / 100 / 300 / 505):
 - velocity_x is near 1 for every model and for persistence from step 65 on, so the full-field "VRMSE ≥ 1" count above is partly driven by velocity_x and should be read with that in mind.
 
 Videos of the 505-step rollouts (trajectories 0, 1, 11; made afterwards on CPU with `diagnostics/make_long_videos.py`, jobs 19589869–71): `/scratch/sshamsi/u1_logs/u1_eval_<variant>_..._ep6_r500.../0/viz/planetswe/rollout_video/epochep6_r500_batch<j>_planetswe.mp4`, 505 frames at 16 fps (32 s). Frame $n$ is rollout step $n + 1$.
+
+### 4.2 Do long-horizon errors still separate the models?
+
+`diagnostics/rollout_decomposition.py` (job 19592125, output `diagnostics/results/planetswe_rollout505_decomposition.npz`) splits each field's error at each step into correlation $r$, amplitude ratio $s = \sigma_p / \sigma_t$ and bias $b$: $\mathrm{VRMSE}^2 = b^2 + (s - r)^2 + 1 - r^2$. It also scores two reference predictions made from the truth: the trajectory's own mean over the 505 steps ("climatology", optimistic because it uses the future) and the truth of a different trajectory at the same step ("other": realistic but unrelated).
+
+Medians over the 12 trajectories (height / velocity_x / velocity_y):
+
+| | step 1 | step 30 | step 65 | step 300 |
+| --- | --- | --- | --- | --- |
+| G VRMSE | 0.005 / 0.016 / 0.008 | 0.13 / 0.44 / 0.22 | 0.29 / 0.93 / 0.49 | 0.45 / 1.06 / 0.72 |
+| G correlation $r$ | 1.00 / 1.00 / 1.00 | 0.99 / 0.90 / 0.98 | 0.96 / 0.55 / 0.88 | 0.90 / 0.42 / 0.74 |
+| climatology VRMSE | 0.33 / 0.78 / 0.50 | 0.29 / 0.73 / 0.46 | 0.28 / 0.69 / 0.46 | 0.29 / 0.74 / 0.43 |
+| other trajectory VRMSE | 0.82 / 1.16 / 0.93 | 0.83 / 1.19 / 0.91 | 0.80 / 1.17 / 0.89 | 0.76 / 1.11 / 0.86 |
+
+- The models do not blur: $s$ stays within 1–5% of 1 for D and G at every step (A's velocity_y excepted). They keep producing fields of the right amplitude; what decays is the correlation with the truth.
+- Every model falls behind climatology after about 40–60 steps (median first step worse than climatology, height / velocity_x / velocity_y: A 53 / 46 / 46, D 58 / 39 / 54, G 62 / 42 / 57; persistence 37 / 22 / 32). Beyond that, all of them sit between climatology and "other trajectory", where pointwise VRMSE mostly measures the shared slow pattern of the flow, not the model.
+- Within the first 60 steps the models are clearly distinguishable: median height VRMSE relative to G is A 0.59, D 1.09 at step 1; A 0.75, D 1.14 at step 10; A 1.27, D 1.11 at step 65. By step 200 all ratios are 1.00–1.03.
+- So pointwise VRMSE is the right comparison up to about 60 steps (and the one-step error, 0.003–0.016, is far from 1). Beyond about 60 steps it should be replaced by measures that don't need the trajectory to be predictable: anomaly correlation against climatology, the "useful horizon" (first step worse than climatology), spectra and amplitude, and stability.
+
+Follow-up with a proper climatology (`diagnostics/climatology.py`, job 19592133: the mean of the 32 training ICs at the same frame of the same segment, i.e. the same point of the forcing cycle) and anomaly correlation (`rollout_analysis.py skill`, jobs 19592135–37, outputs `diagnostics/results/planetswe_skill_rollout505_{A,D,G}.npz`; each rollout matched exactly to its validation file):
+- The seasonal climatology is a weak forecast here: median VRMSE about 0.45 / 0.83 / 0.59 (height / velocity_x / velocity_y), flat in time, against 0.29 / 0.73 / 0.45 for each trajectory's own time mean. So each trajectory has a slow, initial-condition-specific pattern lasting the whole rollout; persistence keeps it, which is why everything levels off together.
+- Median useful horizon against this climatology (height / velocity_x / velocity_y): A 88 / 52 / 61, D 145 / 45 / 79, G 146 / 53 / 80, persistence 182 / 26 / 61. Height horizons are bimodal (about 40–80 and 150–250 steps, a few never), so the height medians are fragile.
+- First step with median ACC below 0.6: A 81 / 48 / 59, D 119 / 42 / 65, G 119 / 46 / 68, persistence 78 / 23 / 43.
+- Paired ACC, G against D: G ahead over steps 1–65 in all fields (11/12, 12/12, 11/12 trajectories; $t$ = 3.2, 4.5, 3.7); no difference after (|t| ≤ 1.8 for steps 66–200, ≤ 1 after).
+- A's velocity_y ACC collapses to about 0 after step 100; elsewhere A is not clearly different from G.
+- In height after about step 100 the models' ACC is slightly below persistence's (step 300: D 0.46, G 0.45, persistence 0.51).
+- Conclusion unchanged: the architectures separate over the first ~65–120 steps and in stability; beyond that no pointwise score, VRMSE or ACC, separates D from G.

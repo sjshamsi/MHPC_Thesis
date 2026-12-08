@@ -1,0 +1,13 @@
+trajectory 0: planetswe_IC34_s3.hdf5 (match error 0.00e+00), 505 steps
+trajectory 1: planetswe_IC32_s1.hdf5 (match error 0.00e+00), 505 steps
+trajectory 2: planetswe_IC33_s3.hdf5 (match error 0.00e+00), 505 steps
+trajectory 3: planetswe_IC35_s1.hdf5 (match error 0.00e+00), 505 steps
+trajectory 4: planetswe_IC34_s2.hdf5 (match error 0.00e+00), 505 steps
+trajectory 5: planetswe_IC33_s2.hdf5 (match error 0.00e+00), 505 steps
+trajectory 6: planetswe_IC32_s3.hdf5 (match error 0.00e+00), 505 steps
+trajectory 7: planetswe_IC35_s2.hdf5 (match error 0.00e+00), 505 steps
+trajectory 8: planetswe_IC33_s1.hdf5 (match error 0.00e+00), 505 steps
+trajectory 9: planetswe_IC32_s2.hdf5 (match error 0.00e+00), 505 steps
+trajectory 10: planetswe_IC35_s3.hdf5 (match error 0.00e+00), 505 steps
+trajectory 11: planetswe_IC34_s1.hdf5 (match error 0.00e+00), 505 steps
+saved (12, 505, 3)
